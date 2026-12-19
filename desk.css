@@ -48,7 +48,11 @@ nav button,.mobileNav button,.sideEnd{font-size:.9rem;min-height:40px}
 #main:focus{outline-offset:-2px!important}
 #status{font-variant-numeric:tabular-nums;gap:5px}
 #status svg{color:var(--pine)}
-#top{gap:8px;min-height:62px}
+#top{gap:8px;min-height:62px;flex-wrap:wrap}
+#top button{white-space:nowrap}
+.railHead{overflow-wrap:anywhere}
+#selection{max-width:calc(100% - 12px)}
+@media(max-width:850px){#top .desk{display:none}}
 #home,#scroll{overflow:auto;flex:1;overscroll-behavior:contain}
 .homeBody{max-width:900px;margin:0 auto;padding:55px 42px}
 .homeBody>.row{padding-bottom:22px;border-bottom:1px solid var(--line)}
@@ -75,7 +79,7 @@ article{width:100%;max-width:884px;margin:auto;padding:40px 48px 65px}
 .format13 select{border:0;background:var(--well);padding:5px 9px}
 select{appearance:none;padding-right:24px!important;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%)!important;background-size:5px 5px!important;background-repeat:no-repeat!important;background-position:right 14px center,right 9px center!important}
 #prose,.ql-editor{height:auto;min-height:320px;overflow:visible}
-#prose .ql-editor{font:1.08rem/1.95 "Songti SC","STSong",serif;padding:15px 3px 44px;overflow-wrap:anywhere}
+#prose .ql-editor{font:1.12rem/1.75 Georgia,"Times New Roman",serif;padding:15px 3px 44px;overflow-wrap:anywhere}
 .ql-editor:focus-visible{outline-offset:4px!important}
 #prose .ql-editor p,#prose .ql-editor li,#prose .ql-editor blockquote{margin-block-start:.6em}
 #prose h1,#prose h2{font:620 1.18rem/1.55 -apple-system,"PingFang SC",sans-serif;margin-block:1em .5em}

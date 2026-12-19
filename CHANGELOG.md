@@ -1,10 +1,16 @@
-# 闻见 ConField 版本说明
+# ConField changelog
 
-## V1.4 · v1.4.0-beta.1 公开测试版
+## v1.4.0-beta.2 · English edition
 
-- 本机多项目、多篇文稿、自动保存、历史版本与恢复副本。
-- 导入 PDF、Word、笔记、统计表格、音频、视频及图片；可按场次或个案代号检索。
-- 从正文引文回查材料位置，输出 Word 原生脚注或 Markdown 引文标记。
-- 内置虚构的社区阅览室示例项目。运行时不需要外部 AI、本地模型或网络服务。
+- English app menus, editor, dialogs, messages, sample project and 12 research tools.
+- English citations and export labels, including locations recorded by the previous beta.
+- English user guide, screenshots, installation notes and feedback forms.
+- Existing project content, filenames and notes stay in their original language. Older attachment directories remain readable.
 
-本次提供 Apple 芯片 Mac 的试用构建。暂不提供 Windows、Linux 或 Intel Mac 安装包。应用未经 Apple 公证。首次使用请阅读[试用指南](docs/guide.zh-CN.md)。
+## v1.4.0-beta.1 · First public beta
+
+- Introduced the Simplified Chinese interface, multiple research projects, autosave and draft history.
+- Added citations for PDF pages, paragraphs, field notes, spreadsheet cells, audio, video and images.
+- Added Word and Markdown export and a fictional reading room study.
+
+Both builds target Apple silicon Macs and use ad hoc signatures. Neither is notarized by Apple.

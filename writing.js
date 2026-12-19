@@ -8,7 +8,7 @@ class CiteObject extends InlineObject{
   const el=super.create(),s=reference(slot)
   el.dataset.slot=slot
   el.setAttribute('role','button');el.setAttribute('tabindex','0')
-  el.setAttribute('aria-label','查看出处：'+s.label)
+  el.setAttribute('aria-label','Open source: '+s.label)
   el.title=s.label
   el.textContent=s.short
   if(!s.valid)el.classList.add('missing')
@@ -54,7 +54,7 @@ function wordParts(doc,found,para,run,foot,notes){
     notes[++i]={children:[para([run(' '+foot(found(s.slot)),19)],50)]}
     return new FootnoteReferenceRun(i)
    }
-   return new TextRun({text:s.text,bold:s.bold||!!a.header,italics:s.italic,size:a.header?(a.header===1?29:26):23,font:{eastAsia:'宋体',ascii:'Times New Roman',hAnsi:'Times New Roman'},color:a.header?'1B473D':a.blockquote?'395B55':'18221F'})
+   return new TextRun({text:s.text,bold:s.bold||!!a.header,italics:s.italic,size:a.header?(a.header===1?29:26):23,font:{eastAsia:'SimSun',ascii:'Times New Roman',hAnsi:'Times New Roman'},color:a.header?'1B473D':a.blockquote?'395B55':'18221F'})
   })
   if(a.list==='ordered')children.unshift(run((++n)+'. '))
   return new Paragraph({children,heading:a.header===1?HeadingLevel.HEADING_2:a.header===2?HeadingLevel.HEADING_3:undefined,
@@ -64,10 +64,10 @@ function wordParts(doc,found,para,run,foot,notes){
 }
 function editorBar(){
  const tool=(k,i,l)=>icon('fmt:'+k,i,l)
- return '<div class="format13" role="group" aria-label="编辑格式">'+tool('undo','Undo2','撤销')+tool('redo','Redo2','重做')+
- '<i></i><select id="style13" aria-label="段落样式"><option value="plain">正文</option><option value="h1">一级标题</option><option value="h2">二级标题</option><option value="quote">引文段</option></select><i></i>'+
- tool('bold','Bold','加粗')+tool('italic','Italic','斜体')+tool('bullet','List','项目符号')+tool('ordered','ListOrdered','编号列表')+tool('clear','RemoveFormatting','清除格式')+
- '<i></i>'+btn('citation','插入引文','Quote','linkbtn')+'<span class="grow"></span>'+icon('focus','Maximize2','专注写作')+'</div>'
+ return '<div class="format13" role="group" aria-label="Formatting">'+tool('undo','Undo2','Undo')+tool('redo','Redo2','Redo')+
+ '<i></i><select id="style13" aria-label="Paragraph style"><option value="plain">Normal</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="quote">Block quote</option></select><i></i>'+
+ tool('bold','Bold','Bold')+tool('italic','Italic','Italic')+tool('bullet','List','Bulleted list')+tool('ordered','ListOrdered','Numbered list')+tool('clear','RemoveFormatting','Clear formatting')+
+ '<i></i>'+btn('citation','Insert citation','Quote','linkbtn')+'<span class="grow"></span>'+icon('focus','Maximize2','Focus mode')+'</div>'
 }
 function toolbarState(){
  const f=editor.getFormat(caret.index,caret.length)
@@ -106,7 +106,7 @@ function writeAt(text,pos,remove=0){
  const patch=typeof text==='string'?asDelta(text):text
  const edits=new Delta().retain(pos).delete(remove).concat(patch)
  const next=editor.getContents().compose(edits)
- if(plain(next.ops).length>limit)throw Error('文稿超过 15 万字符，请拆成多篇后再插入。')
+ if(plain(next.ops).length>limit)throw Error('This draft exceeds 150,000 characters. Split it before inserting more text.')
  editor.history.cutoff()
  editor.updateContents(edits,'user');editor.history.cutoff()
  place(pos+patch.length())
@@ -142,10 +142,10 @@ function freshOutline(){
 }
 function paintMeta(){
  const outline=freshOutline()
- $$('.outline13').forEach(box=>{box.innerHTML=outline.map(k=>'<button data-a="jump:'+k.pos+'" class="level'+k.level+'" title="'+esc(k.title)+'">'+ico('Heading'+k.level,14)+'<span>'+esc(k.title||'未命名标题')+'</span></button>').join('')||'<div class="caption">暂无小标题</div>'})
+ $$('.outline13').forEach(box=>{box.innerHTML=outline.map(k=>'<button data-a="jump:'+k.pos+'" class="level'+k.level+'" title="'+esc(k.title)+'">'+ico('Heading'+k.level,14)+'<span>'+esc(k.title||'Untitled heading')+'</span></button>').join('')||'<div class="caption">No headings yet</div>'})
 }
 function buildEditor(){
- editor=new Quill('#prose',{theme:null,formats:['source13','header','bold','italic','blockquote','list'],placeholder:'从一个问题、一则材料或一段判断开始…',modules:{toolbar:false,history:{delay:700,maxStack:120,userOnly:true}}})
+ editor=new Quill('#prose',{theme:null,formats:['source13','header','bold','italic','blockquote','list'],placeholder:'Start with a question, an observation or a claim…',modules:{toolbar:false,history:{delay:700,maxStack:120,userOnly:true}}})
  const root=editor.root
  root.addEventListener('copy',copySelection,true)
  root.addEventListener('cut',e=>{if(copySelection(e)){editor.deleteText(caret.index,caret.length,'user');place(caret.index)}},true)
@@ -159,7 +159,7 @@ function buildEditor(){
   e.clipboardData.setData('application/x-confield',JSON.stringify({doc:paper.id,ops}))
   return true
  }
- root.setAttribute('aria-label','工作稿正文');root.setAttribute('aria-multiline','true');root.setAttribute('role','textbox');root.spellcheck=false
+ root.setAttribute('aria-label','Draft body');root.setAttribute('aria-multiline','true');root.setAttribute('role','textbox');root.spellcheck=false
  root.addEventListener('paste',e=>{
   e.preventDefault();e.stopImmediatePropagation()
   const own=e.clipboardData.getData('application/x-confield')
@@ -170,7 +170,7 @@ function buildEditor(){
     for(const o of data.ops)clone.insert(typeof o.insert==='string'?o.insert:{source13:o.insert.source13})
     writeAt(clone,caret.index,caret.length);return
    }
-  }catch{say('请用插入引文重新关联出处。')}
+  }catch{say('Use Insert citation to reconnect the source.')}
   const t=e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')
   if(t)try{writeAt(t,caret.index,caret.length)}catch(e){fail(e.message)}
  },true)
@@ -181,7 +181,7 @@ function buildEditor(){
   e.preventDefault()
   const s=reference(el.dataset.slot)
   if(s.valid)openSource(s.item.id,s.ref,editor.getIndex(Quill.find(el)))
-  else fail('找不到该引文的材料。请从历史版本恢复，或删除该标记后重新引用。')
+  else fail('Source not found. Restore an earlier version or remove this citation and insert it again.')
  }
  root.addEventListener('mousedown',e=>{if(e.target.closest('.inline-ref'))e.preventDefault()})
  root.addEventListener('click',openChip)
@@ -198,7 +198,7 @@ function buildEditor(){
   const ops=editor.getContents().ops,t=plain(ops)
   if(t.length>limit){
    syncing=true;editor.setContents(prior,'silent');editor.history.clear();syncing=false
-   fail('已保留插入前的内容。请将超过 15 万字符的文稿分篇。');return
+   fail('Insertion canceled. Split drafts longer than 150,000 characters.');return
   }
   paper.ops=ops;changed();paintMeta()
   queueMicrotask(()=>{const rng=editor.getSelection();if(rng)caret={index:rng.index,length:rng.length};toolbarState()})

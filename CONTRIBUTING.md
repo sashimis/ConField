@@ -1,8 +1,8 @@
-# 反馈与贡献
+# Contributing to ConField
 
-建议先在示例项目中尝试复现。请在 [Issues](https://github.com/sashimis/ConField/issues/new/choose) 中选择“故障报告”或“使用反馈与功能建议”。中文或英文均可。
+Use the [issue forms](https://github.com/sashimis/ConField/issues/new/choose) for bug reports and feature requests. Reports in English or Chinese are welcome.
 
-- 故障报告请写明应用版本、系统版本、芯片、操作步骤、预期和实际结果。
-- 反馈场景时，请用虚构的人名、文件和材料代号，说明哪一步影响了阅读、写作或核对证据。
-- 切勿公开完整工作区、真实访谈、未公开论文、密钥、用户名、电脑路径或含有这些信息的截图。涉及隐私或安全的报告请先与维护者确认私下沟通方式，不要提交公开 Issue。
-- 代码贡献应聚焦单个问题，说明对已有数据的影响，并附测试步骤。只提交可公开的源码或虚构样例。请勿提交构建产物、依赖目录、个人配置或真实研究数据。
+- For a bug, include the app version, macOS version, chip, steps to reproduce, expected behavior and actual result. Try the sample project first.
+- For a suggestion, describe a task and the step that gets in your way. Use fictional names, IDs and examples.
+- Do not post real interviews, drafts, workspace files, credentials, personal file paths or identifiable screenshots. For a privacy or security concern, arrange a private reporting channel with the maintainer before sharing details.
+- Keep code changes focused on one problem. Describe any impact on existing data and include steps to test the change. Do not commit build outputs, dependency directories, personal configuration or research records.

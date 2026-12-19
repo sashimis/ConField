@@ -12,5 +12,8 @@ build/
 *.sqlite*
 workspace.json
 previous.json
+Independent-14/
+Sources/
+# Older workspaces use the original storage directory name.
 材料/
 *.log

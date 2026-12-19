@@ -2,7 +2,7 @@ const {fs,path,out,html,read,qa}=require('./lib.cjs')
 const {createHash}=require('node:crypto')
 const run=(cmd,...args)=>require('node:child_process').execFileSync(cmd,args,{stdio:'inherit',timeout:120000})
 const testing=process.argv.includes('--qa')
-const name='闻见 ConField'
+const name='ConField'
 const app=path.join(out,testing?'ConField-QA.app':name+'.app')
 const dir=app+'/Contents',res=dir+'/Resources',exe=dir+'/MacOS/ConField'
 for(const f of [dir,res,dir+'/MacOS'])fs.mkdirSync(f,{recursive:true})
@@ -36,13 +36,16 @@ for(const [folder,meta] of Object.entries(require('./package-lock.json').package
  }
 }
 fs.writeFileSync(res+'/LICENSES.txt',notices.join('\n\n'))
-const plist={CFBundleIdentifier:'org.confield.desktop'+(testing?'.qa':''),CFBundleName:name,CFBundleDisplayName:name,CFBundleExecutable:'ConField',CFBundleVersion:'14',CFBundleShortVersionString:'1.4',CFBundlePackageType:'APPL',CFBundleDevelopmentRegion:'zh_CN',CFBundleIconFile:'ConField.icns',LSMinimumSystemVersion:'13.0'}
+const plist={CFBundleIdentifier:'org.confield.desktop'+(testing?'.qa':''),CFBundleName:name,CFBundleDisplayName:name,CFBundleExecutable:'ConField',CFBundleVersion:'15',CFBundleShortVersionString:'1.4',CFBundlePackageType:'APPL',CFBundleDevelopmentRegion:'en',CFBundleIconFile:'ConField.icns',LSMinimumSystemVersion:'13.0'}
 fs.writeFileSync(dir+'/Info.plist','<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'+Object.entries(plist).map(([k,v])=>'<key>'+k+'</key><string>'+v+'</string>').join('')+'</dict></plist>')
 run('/usr/bin/swiftc',...(testing?['-D','VERIFY']:[]),'-target','arm64-apple-macos13.0','-parse-as-library','-O','-module-cache-path',path.join(out,'modules'),'ConField.swift','-o',exe)
 run('/usr/bin/codesign','--force','--sign','-',app)
 run('/usr/bin/codesign','--verify','--strict',app)
 if(testing){
- const u=qa+'/模拟用户'
+ const u=qa+'/TestUser'
  if(fs.existsSync(u))fs.renameSync(u,u+'-'+Date.now())
- for(const phase of ['first','reopen'])run(exe,'--confield-test',phase)
+ run(exe,'--confield-test','first')
+ // Simulate projects created before the English storage layout.
+ fs.renameSync(path.join(u,'Sources'),path.join(u,'\u6750\u6599'))
+ run(exe,'--confield-test','reopen')
 }
