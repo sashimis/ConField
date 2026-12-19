@@ -1,0 +1,27 @@
+name: 故障报告
+description: 使用虚构材料说明如何复现问题
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: 请勿上传真实研究材料、工作区文件、路径、录音或含身份信息的截图。涉及隐私或安全漏洞时请勿提交公开 Issue。
+  - type: input
+    id: environment
+    attributes:
+      label: 闻见版本、macOS 版本及芯片
+      placeholder: "例如：V1.4，macOS 15，M2"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 请用示例项目或虚构材料，注明文件类型。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期结果与实际结果
+    validations:
+      required: true

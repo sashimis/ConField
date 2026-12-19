@@ -1,0 +1,18 @@
+name: 使用反馈与功能建议
+description: 哪一步最影响你的研究工作？
+title: "[Feedback] "
+body:
+  - type: textarea
+    id: scene
+    attributes:
+      label: 使用场景
+      description: 请用虚构案例说明，不要附真实田野记录、访谈、身份或机构信息。
+      placeholder: 例如：我需要把同一次访谈的两个片段和一张表格放在一起核对。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 目前怎样操作？希望怎样改进？
+    validations:
+      required: true

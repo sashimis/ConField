@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>闻见 ConField · 我的项目</title><style>/* CSS */</style></head>
+<body>
+<a href="#main" class="skip">跳到正文</a>
+<div id="error" role="alert" hidden></div>
+<div id="workspace">
+<aside id="side" aria-label="项目导航"></aside>
+<main id="main" tabindex="-1">
+<header id="top"></header>
+<section id="home" aria-label="项目列表"></section>
+<section id="write" hidden aria-label="编辑文稿">
+<h1 id="docHeading" class="sr">文稿</h1>
+<div id="scroll" tabindex="0" role="region" aria-label="文稿页面"><article>
+<div id="titleRow"><textarea id="title" rows="1" maxlength="150" aria-label="文稿标题" placeholder="未命名文稿"></textarea></div>
+<div class="question"><label for="question">研究问题</label><textarea id="question" rows="1" maxlength="1200" placeholder="你想解释什么现象？"></textarea></div>
+<div id="format"></div><div id="prose"></div>
+<section id="refs"></section>
+</article></div>
+<footer></footer></section>
+</main></div>
+<div id="selection" hidden></div>
+<dialog id="modal" aria-labelledby="heading"></dialog>
+<div role="status" id="toast"></div>
+<!-- JS -->
+</body></html>

@@ -1,0 +1,16 @@
+node_modules/
+build/
+.DS_Store
+*.app/
+*.dmg
+*.zip
+.env*
+*.pem
+*.p12
+*.key
+*.mobileprovision
+*.sqlite*
+workspace.json
+previous.json
+材料/
+*.log
