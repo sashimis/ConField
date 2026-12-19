@@ -8,7 +8,8 @@ async function test(){
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(()=>{
    window.bridgeTest={state:'',blocked:false}
-   window.webkit={messageHandlers:{desk:{postMessage:async({op,raw})=>{
+   window.webkit={messageHandlers:{desk:{postMessage:async({op,raw,locale})=>{
+    if(op==='language')return bridgeTest.language=locale||bridgeTest.language||'en'
     if(op==='load')return bridgeTest.state
     if(op==='save'){if(bridgeTest.blocked)throw Error('disk');bridgeTest.state=raw;return true}
     if(op==='import')return []
@@ -31,8 +32,38 @@ async function test(){
   }
   const resize=async(width,height=780)=>{await page.setViewportSize({width,height});await page.waitForTimeout(75)}
   await key('Tab');await check('home')
+  async function language(value){
+   await page.selectOption('#language',value)
+   await page.waitForFunction(l=>document.documentElement.lang===l,value)
+   assert.equal(await page.inputValue('#language'),value)
+  }
+  await page.fill('#first','Archive · 导出')
+  await language('zh-Hans');await check('home-zh')
+  assert.equal(await page.inputValue('#first'),'Archive · 导出')
+  await language('en');await page.fill('#first','')
   await tap('create');await check('error');await tap('dismiss')
   await tap('demo');await check('write')
+  await page.evaluate(()=>place(22,12))
+  const original=await page.evaluate(()=>JSON.stringify(paper.ops))
+  await language('zh-Hans')
+  assert.equal(await page.evaluate(()=>JSON.stringify(paper.ops)),original)
+  assert.equal(await page.evaluate(()=>caret.index+':'+caret.length),'22:12')
+  assert.match(await page.locator('.inline-ref').first().innerText(),/第 3 行/)
+  await check('draft-zh')
+  await tap('tools');await page.fill('#search','counterexample');await key('Enter')
+  await page.waitForSelector('#parts')
+  assert.match(await page.locator('#heading').innerText(),/反证/)
+  assert.equal(await page.isChecked('#scope'),true)
+  await check('tools-zh');await tap('close')
+  await tap('library');await page.locator('.material').nth(1).click()
+  await check('table-zh');await tap('close')
+  for(const w of [960,720,390,320]){await resize(w);await check('narrow-zh',false)}
+  await resize(1300)
+  await language('en')
+  await tap('tools');await page.fill('#search','找反证');await key('Enter')
+  await page.waitForSelector('#parts')
+  assert.equal(await page.locator('#heading').innerText(),'Find Counterexamples')
+  await tap('close')
   await page.locator('.inline-ref').first().focus();await key('Enter')
   await page.waitForSelector('#view')
   await check('note')

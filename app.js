@@ -5,7 +5,7 @@ const ico=(name,size=18)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 
 const icon=(a,i,label)=>'<button type="button" data-a="'+a+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" class="icon">'+ico(i)+'</button>'
 const btn=(a,l,i,c='')=>'<button type="button" class="'+c+'" data-a="'+a+'">'+(i?ico(i,17):'')+'<span>'+esc(l)+'</span></button>'
 const field=(id,label,value='',n=100)=>'<label>'+label+'<input id="'+id+'" maxlength="'+n+'" value="'+esc(value)+'"></label>'
-const uid=()=>crypto.randomUUID(),limit=150000,modal=$('#modal'),when=t=>new Date(t).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})
+const uid=()=>crypto.randomUUID(),limit=150000,modal=$('#modal'),when=t=>new Date(t).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})
 const call=(op,data={})=>window.webkit.messageHandlers.desk.postMessage({op,...data})
 let state,project,paper,timer,maxTimer,toastTimer,dirty=false,rev=0,saving,locked=false,closeHook,importing=false
 let actions={},sourceSession,saveFailed=false
@@ -13,7 +13,7 @@ function say(s){clearTimeout(toastTimer);$('#toast').textContent=s;toastTimer=se
 function fail(message){
  const el=modal.open?$('#warning'):$('#error')
  el.hidden=false
- el.innerHTML='<span>'+esc(message)+'</span>'+(saveFailed?btn('retry','Retry save','Save'):'')+icon('dismiss','X','Dismiss')
+ el.innerHTML='<span>'+esc(message)+'</span>'+(saveFailed?btn('retry',tr('Retry save'),'Save'):'')+icon('dismiss','X',tr('Dismiss'))
 }
 function closeDlg(){
  if(!modal.open)return
@@ -23,7 +23,7 @@ function closeDlg(){
 function show(title,body,cl='',hook){
  closeDlg();$('#selection').hidden=true
  modal.className=cl
- modal.innerHTML='<header><h2 id="heading">'+esc(title)+'</h2>'+icon('close','X','Close')+'</header><div id="warning" role="alert" hidden></div>'+body
+ modal.innerHTML='<header><h2 id="heading">'+esc(title)+'</h2>'+icon('close','X',tr('Close'))+'</header><div id="warning" role="alert" hidden></div>'+body
  closeHook=hook
  modal.showModal();modal.scrollTop=0
 }
@@ -47,17 +47,17 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&document.body.classList.contains('zen'))act('focus')
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();menuAction('version')}
 })
-function quantity(n,noun){return n.toLocaleString('en-US')+' '+noun+(n===1?'':'s')}
+function quantity(n,noun){return n.toLocaleString(locale)+' '+(isChinese()?tr(noun):noun+(n===1?'':'s'))}
 function counters(){
  if(!paper)return
  const refs=refList()
  $('#count').textContent=quantity(plain(paper.ops).replace(/[\s\uFFFC]/g,'').length,'character')
  $('#refCount').textContent=quantity(refs.length,'citation')
- $('#refs').innerHTML=refs.length?'<h2>Cited sources</h2>'+refs.map(({label,valid},i)=>btn('ref:'+i,label,valid?'Quote':'CircleAlert')).join(''):''
+ $('#refs').innerHTML=refs.length?'<h2>'+tr('Cited sources')+'</h2>'+refs.map(({label,valid},i)=>btn('ref:'+i,label,valid?'Quote':'CircleAlert')).join(''):''
 }
 function status(){
  const box=$('#status')
- if(box)box.innerHTML=ico(saveFailed?'CircleAlert':dirty?'Clock3':'CheckCheck',16)+'<span>'+(saveFailed?'Save failed':dirty?'Saving…':'Autosaved')+'</span>'
+ if(box)box.innerHTML=ico(saveFailed?'CircleAlert':dirty?'Clock3':'CheckCheck',16)+'<span>'+(saveFailed?tr('Save failed'):dirty?tr('Saving…'):tr('Autosaved'))+'</span>'
 }
 function capture(){if(paper&&editor)paper.cursor=caret.index}
 function changed(content=true){
@@ -83,7 +83,7 @@ async function flush(){
    if(mark===rev)dirty=false
    if(saveFailed){$('#error').hidden=true;if($('#warning'))$('#warning').hidden=true}
    saveFailed=false
-  }catch(e){saveFailed=true;fail('Changes not saved. Check permissions and disk space, then retry or export this draft.')}
+  }catch(e){saveFailed=true;fail(tr('Changes not saved. Check permissions and disk space, then retry or export this draft.'))}
   finally{status()}
  })()
  await saving;saving=null
@@ -107,21 +107,23 @@ function checkpoint(label){
 function fresh(title='',text=''){
  return {id:uid(),title,question:'',ops:[{insert:text+'\n'}],refs:{},cursor:0,versions:[],updated:Date.now()}
 }
-const brand='<div class="brand">'+ico('BookOpenText',27)+'<span>ConField</span><small>V1.4</small></div>'
+const brand=()=>'<div class="brand">'+ico('BookOpenText',27)+'<span>'+(isChinese()?'闻见 ConField':'ConField')+'</span><small>V1.4</small></div>'
 function nav(){
- const body=project?btn('projects','All projects','ArrowLeft')+'<div class="current row">'+ico('FolderOpen')+'<b>'+esc(project.name)+'</b></div>'+
- '<div class="railHead">Sources'+icon('import','Plus','Import sources')+'</div>'+
- btn('library','All sources · '+project.items.length,'LibraryBig')+btn('note',project.pendingNote?'Resume note':'New field note','NotebookPen')+
- '<div class="railHead">Drafts'+icon('newDoc','Plus','New draft')+'</div>'+
- project.docs.map(d=>btn('doc:'+d.id,d.title||'Untitled draft','FileText',paper===d?'selected':'')).join('')+
- '<div class="railHead">Outline</div><div class="outline13"></div>':
- btn('projects','My projects','Folders','selected')+btn('newProject','New project','FolderPlus')+btn('archived','Archived','Archive')
- $('#side').innerHTML=brand+'<nav>'+body+'</nav><div class="sideEnd">'+btn('root','Workspace folder','HardDrive')+'</div>'
+ const body=project?btn('projects',tr('All projects'),'ArrowLeft')+'<div class="current row">'+ico('FolderOpen')+'<b>'+esc(project.name)+'</b></div>'+
+ '<div class="railHead">'+tr('Sources')+icon('import','Plus',tr('Import sources'))+'</div>'+
+ btn('library',tr('All sources')+' · '+project.items.length,'LibraryBig')+btn('note',project.pendingNote?tr('Resume note'):tr('New field note'),'NotebookPen')+
+ '<div class="railHead">'+tr('Drafts')+icon('newDoc','Plus',tr('New draft'))+'</div>'+
+ project.docs.map(d=>btn('doc:'+d.id,d.title||tr('Untitled draft'),'FileText',paper===d?'selected':'')).join('')+
+ '<div class="railHead">'+tr('Outline')+'</div><div class="outline13"></div>':
+ btn('projects',tr('My projects'),'Folders','selected')+btn('newProject',tr('New project'),'FolderPlus')+btn('archived',tr('Archived'),'Archive')
+ $('#side').innerHTML=brand()+'<nav>'+body+'</nav><div class="sideEnd">'+btn('root',tr('Workspace folder'),'HardDrive')+'</div>'
  if(project)paintMeta()
 }
 function topBar(){
- $('#top').innerHTML=icon('menu','PanelLeft','Toggle sidebar')+(project?'<div id="status" role="status"></div><span class="grow"></span>'+btn('library','Sources','LibraryBig','mobile')+btn('import','Import sources','Import','desk')+btn('tools','Research tools','Shapes')+icon('history','History','Version history')+icon('version','Save','Save version')+btn('export','Export','Download','primary'):
- '<b>My projects</b><span class="grow"></span>'+btn('root','Workspace folder','HardDrive','mobile')+icon('theme','Moon','Switch theme'))
+ $('#top').innerHTML=icon('menu','PanelLeft',tr('Toggle sidebar'))+languageControl()+(project?'<div id="status" role="status"></div><span class="grow"></span>'+btn('library',tr('Sources'),'LibraryBig','mobile')+btn('import',tr('Import sources'),'Import','desk')+btn('tools',tr('Research tools'),'Shapes')+icon('history','History',tr('Version history'))+icon('version','Save',tr('Save version'))+btn('export',tr('Export'),'Download','primary'):
+ '<b>'+tr('My projects')+'</b><span class="grow"></span>'+btn('root',tr('Workspace folder'),'HardDrive','mobile')+icon('theme','Moon',tr('Switch theme')))
+ $('#language').value=locale
+ $('#language').onchange=e=>switchLanguage(e.target.value)
  status()
 }
 function enter(p,d){
@@ -131,31 +133,33 @@ function enter(p,d){
  $('#selection').hidden=true;$('#home').hidden=!!p;$('#write').hidden=!p
  if(p){
   p.active=paper.id
-  $('#docHeading').textContent=paper.title||'Untitled draft'
+  $('#docHeading').textContent=paper.title||tr('Untitled draft')
   $('#title').value=paper.title;$('#question').value=paper.question
   setBody();$('#scroll').scrollTop=0
-  $('footer').innerHTML='<span id="count"></span><span id="refCount"></span><span class="grow"></span>'+btn('audit','Check citations','ScanSearch')+icon('theme','Moon','Switch theme')
+  renderFooter()
   counters();fit()
  }else renderHome()
  nav();topBar()
- document.title='ConField · '+(p?.name||'My projects')
+ document.title='ConField · '+(p?.name||tr('My projects'))
  $('#main').focus({preventScroll:true})
  if(paper&&paper.cursor)place(paper.cursor)
 }
+let viewingArchive=false
 function renderHome(archived=false){
+ viewingArchive=archived
  const list=state.projects.filter(p=>!!p.archived===archived).sort((a,b)=>b.updated-a.updated)
- $('#home').innerHTML='<div class="homeBody"><div class="row"><h1>'+(archived?'Archived projects':'Research projects')+'</h1><span class="grow"></span>'+(archived?btn('projects','Back to projects','ArrowLeft'):list.length?btn('newProject','New project','Plus','primary'):'')+'</div>'+
- (!list.length&&!archived?'<section class="start"><div class="mark">'+ico('FolderPen',32)+'</div><h2>Create your first project</h2>'+field('first','Project name')+'<div class="row">'+btn('create','Create project','ArrowRight','primary').replace('<button','<button data-submit')+btn('demo','Open sample project','BookOpen')+'</div></section>':
- list.map(p=>'<div class="projectRow"><button data-a="open:'+p.id+'">'+ico('Folder',22)+'<span><b>'+esc(p.name)+'</b><small>'+quantity(p.docs.length,'draft')+' · '+quantity(p.items.length,'source')+' · '+when(p.updated)+'</small></span></button>'+icon('rename:'+p.id,'Pencil','Rename project')+icon('archive:'+p.id,archived?'ArchiveRestore':'Archive',archived?'Restore project':'Archive project')+'</div>').join('')||'<p>No archived projects</p>')+'</div>'
- if($('#first'))$('#first').placeholder='Community reading room study'
+ $('#home').innerHTML='<div class="homeBody"><div class="row"><h1>'+(archived?tr('Archived projects'):tr('Research projects'))+'</h1><span class="grow"></span>'+(archived?btn('projects',tr('Back to projects'),'ArrowLeft'):list.length?btn('newProject',tr('New project'),'Plus','primary'):'')+'</div>'+
+ (!list.length&&!archived?'<section class="start"><div class="mark">'+ico('FolderPen',32)+'</div><h2>'+tr('Create your first project')+'</h2>'+field('first',tr('Project name'))+'<div class="row">'+btn('create',tr('Create project'),'ArrowRight','primary').replace('<button','<button data-submit')+btn('demo',tr('Open sample project'),'BookOpen')+'</div></section>':
+ list.map(p=>'<div class="projectRow"><button data-a="open:'+p.id+'">'+ico('Folder',22)+'<span><b>'+esc(p.name)+'</b><small>'+quantity(p.docs.length,'draft')+' · '+quantity(p.items.length,'source')+' · '+when(p.updated)+'</small></span></button>'+icon('rename:'+p.id,'Pencil',tr('Rename project'))+icon('archive:'+p.id,archived?'ArchiveRestore':'Archive',archived?tr('Restore project'):tr('Archive project'))+'</div>').join('')||'<p>'+tr('No archived projects')+'</p>')+'</div>'
+ if($('#first'))$('#first').placeholder=tr('Community reading room study')
 }
 function newProject(existing){
- show(existing?'Rename project':'New project','<section>'+field('projectName','Project name',existing?.name||'')+'</section><footer>'+btn(existing?'create:'+existing.id:'create',existing?'Save name':'Create project','Check','primary').replace('<button','<button data-submit')+'</footer>')
+ show(existing?tr('Rename project'):tr('New project'),'<section>'+field('projectName',tr('Project name'),existing?.name||'')+'</section><footer>'+btn(existing?'create:'+existing.id:'create',existing?tr('Save name'):tr('Create project'),'Check','primary').replace('<button','<button data-submit')+'</footer>')
  $('#projectName').focus()
 }
 function createProject(name,example=false){
- if(!name.trim())throw Error('Enter a project name.')
- if(state.projects.some(p=>p.name===name.trim()))throw Error('A project with this name already exists. Choose another name.')
+ if(!name.trim())throw Error(tr('Enter a project name.'))
+ if(state.projects.some(p=>p.name===name.trim()))throw Error(tr('A project with this name already exists. Choose another name.'))
  const p={id:uid(),name:name.trim(),items:[],docs:[fresh()],updated:Date.now(),favorites:[],templates:[]}
  if(example)demo(p)
  state.projects.unshift(p);enter(p);changed(false);$('#title').focus()
@@ -174,7 +178,7 @@ function selectionTools(){
  const rect=getSelection()?.rangeCount?getSelection().getRangeAt(0).getBoundingClientRect():null
  if(!rect||rect.top<$('#format').getBoundingClientRect().bottom+50)return
  const node=$('#selection')
- node.innerHTML=btn('citation','Cite','Quote')+btn('task:counter','Counterexamples','GitBranch')+btn('note:selection','Take notes','NotebookPen')
+ node.innerHTML=btn('citation',tr('Cite'),'Quote')+btn('task:counter',tr('Counterexamples'),'GitBranch')+btn('note:selection',tr('Take notes'),'NotebookPen')
  node.hidden=false;node.style.left=Math.max(5,Math.min(innerWidth-node.offsetWidth-8,rect.left))+'px';node.style.top=(rect.top-node.offsetHeight-5)+'px'
 }
 const formats={'Blank draft':[],'Literature review':['Research question','Key arguments','Disagreements and evidence','Open questions'],'Interview study':['Participants','Interview plan','Questions and follow-ups','Analytic memo'],'Survey study':['Research question','Constructs and measures','Questionnaire design','Pilot study'],'Grant proposal':['Rationale','Scope','Methods','Expected contribution'],'Reviewer response':['Reviewer comments','Supporting evidence','Response and revisions'],'Source criticism':['Question under review','Editions and provenance','Corroboration and uncertainty'],'Class discussion':['Topic','Readings','Discussion questions']}
@@ -185,7 +189,7 @@ Object.assign(actions,{
  menu(){
   if(document.body.classList.contains('zen'))return actions.focus()
   if(innerWidth>1000){document.body.classList.toggle('collapsed');fit();return}
-  show('Project navigation','<section class="mobileNav">'+$('#side nav').innerHTML+'</section>')
+  show(tr('Project navigation'),'<section class="mobileNav">'+$('#side nav').innerHTML+'</section>')
   $('#modal section').addEventListener('click',e=>{if(e.target.closest('button'))closeDlg()})
  },
  projects(){enter(null);changed(false)},
@@ -193,47 +197,48 @@ Object.assign(actions,{
  open(id){const p=state.projects.find(x=>x.id===id);if(p.archived)return actions.archive(id);enter(p);changed(false)},
  archive(id){
   const p=state.projects.find(x=>x.id===id)
-  p.archived=!p.archived;renderHome(!p.archived);changed(false);say(p.archived?'Project archived. Restore it from Archived.':'Project restored')
+  p.archived=!p.archived;renderHome(!p.archived);changed(false);say(p.archived?tr('Project archived. Restore it from Archived.'):tr('Project restored'))
  },
  newProject:()=>newProject(),rename:id=>newProject(state.projects.find(x=>x.id===id)),
  create(id){
   const input=modal.open?$('#projectName'):$('#first')
   const name=input.value.trim()
   if(!name||state.projects.some(p=>p.id!==id&&p.name===name)){
-   input.focus();input.setAttribute('aria-invalid','true');throw Error(name?'A project with this name already exists. Choose another name.':'Enter a project name.')
+   input.focus();input.setAttribute('aria-invalid','true');throw Error(name?tr('A project with this name already exists. Choose another name.'):tr('Enter a project name.'))
   }
   if(id){state.projects.find(x=>x.id===id).name=name;closeDlg();renderHome();changed(false)}
   else createProject(name)
  },
- demo(){createProject('Community reading room · Sample',true)},
+ demo(){createProject(tr('Community reading room · Sample'),true)},
  doc(id){enter(project,project.docs.find(d=>d.id===id));changed(false)},
- newDoc(){show('New draft','<section class="grid">'+Object.keys(formats).map((n,i)=>btn('from:'+i,n,i?'BookOpen':'FilePlus2')).join('')+'</section>')},
+ newDoc(){show(tr('New draft'),'<section class="grid">'+Object.keys(formats).map((n,i)=>btn('from:'+i,tr(n),i?'BookOpen':'FilePlus2')).join('')+'</section>')},
  from(i){
-  const [name,heads]=Object.entries(formats)[+i],d=fresh(heads.length?name:'')
-  if(heads.length){const delta=new Delta();for(const h of heads)delta.insert(h).insert('\n',{header:1}).insert('\n');d.ops=delta.ops;d.cursor=heads[0].length+1}
+  const [name,heads]=Object.entries(formats)[+i],d=fresh(heads.length?tr(name):'')
+  if(heads.length){const delta=new Delta();for(const h of heads)delta.insert(tr(h)).insert('\n',{header:1}).insert('\n');d.ops=delta.ops;d.cursor=tr(heads[0]).length+1}
   addDoc(d)
  },
- version(){checkpoint('Manual');changed(false);return flush().then(ok=>{if(ok){if(modal.open)actions.history();say('Version saved')}})},
- history(){show('Version history','<section><p>The last 12 versions are kept. Restoring a version creates a separate draft.</p>'+btn('version','Save current version','Save')+paper.versions.map((v,i)=>btn('restore:'+i,versionLabel(v.label)+' · '+when(v.time)+' · '+quantity(plain(v.ops).length,'character'),'History','wide')).join('')+'</section>')},
- restore(i){const v=paper.versions[i];addDoc({...fresh(),...v,id:uid(),title:(v.title||'Untitled')+' (restored)',updated:Date.now()})},
+ version(){checkpoint('Manual');changed(false);return flush().then(ok=>{if(ok){if(modal.open)actions.history();say(tr('Version saved'))}})},
+ history(){show(tr('Version history'),'<section><p>'+tr('The last 12 versions are kept. Restoring a version creates a separate draft.')+'</p>'+btn('version',tr('Save current version'),'Save')+paper.versions.map((v,i)=>btn('restore:'+i,tr(versionLabel(v.label))+' · '+when(v.time)+' · '+quantity(plain(v.ops).length,'character'),'History','wide')).join('')+'</section>')},
+ restore(i){const v=paper.versions[i];addDoc({...fresh(),...v,id:uid(),title:(v.title||tr('Untitled'))+tr(' (restored)'),updated:Date.now()})},
  focus(){
   const z=document.body.classList.toggle('zen'),b=$('[data-a=focus]')
-  b.title=z?'Exit focus mode':'Focus mode';b.setAttribute('aria-label',b.title);b.innerHTML=ico(z?'Minimize2':'Maximize2')
+  b.title=z?tr('Exit focus mode'):tr('Focus mode');b.setAttribute('aria-label',b.title);b.innerHTML=ico(z?'Minimize2':'Maximize2')
   fit();returnToText()
  },
  fmt:format13,jump(i){place(+i);editor.getLine(+i)[0].domNode.scrollIntoView({block:'center'})}
 })
 function start(raw){
  const obj=raw?JSON.parse(raw):{schema:'confield14',projects:[],active:'',theme:'light'}
- if(obj.schema!=='confield14'||!Array.isArray(obj.projects))throw Error('Incompatible workspace format')
+ if(obj.schema!=='confield14'||!Array.isArray(obj.projects))throw Error(tr('Incompatible workspace format'))
  state=obj;document.documentElement.dataset.theme=state.theme
  enter(state.projects.find(p=>p.id===state.active&&!p.archived))
 }
 async function init(){
- $('#format').innerHTML=editorBar();buildEditor()
+ locale=(await call('language'))==='zh-Hans'?'zh-Hans':'en'
+ renderShell();renderFormat();buildEditor()
  for(const k of ['title','question'])$('#'+k).oninput=e=>{
   if(!paper)return
-  paper[k]=e.target.value;fit();changed();if(k==='title'){nav();$('#docHeading').textContent=paper.title||'Untitled draft'}
+  paper[k]=e.target.value;fit();changed();if(k==='title'){nav();$('#docHeading').textContent=paper.title||tr('Untitled draft')}
  }
  window.addEventListener('resize',fit)
  $('#scroll').onscroll=()=>$('#selection').hidden=true
@@ -242,7 +247,7 @@ async function init(){
  try{start(await call('load'));await call('ready')}
  catch{
   locked=true
-  show('Cannot open workspace','<section><p>Your files have not been overwritten. Back up the workspace folder before trying to recover the previous copy.</p>'+btn('root','Open workspace folder','Folder')+btn('recover','Load previous copy','History')+'</section>')
+  show(tr('Cannot open workspace'),'<section><p>'+tr('Your files have not been overwritten. Back up the workspace folder before trying to recover the previous copy.')+'</p>'+btn('root',tr('Open workspace folder'),'Folder')+btn('recover',tr('Load previous copy'),'History')+'</section>')
   $('#modal header button').hidden=true
  }
 }
@@ -250,7 +255,7 @@ actions.recover=async()=>{
  try{
   const raw=await call('backup')
   if(!raw)throw Error()
-  start(raw);locked=false;await call('ready');say('Previous copy loaded. Check the contents before editing.')
- }catch{fail('Cannot open the previous copy. Keep the workspace folder and restore from a separate backup.')}
+  start(raw);locked=false;await call('ready');say(tr('Previous copy loaded. Check the contents before editing.'))
+ }catch{fail(tr('Cannot open the previous copy. Keep the workspace folder and restore from a separate backup.'))}
 }
 

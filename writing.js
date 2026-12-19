@@ -8,7 +8,7 @@ class CiteObject extends InlineObject{
   const el=super.create(),s=reference(slot)
   el.dataset.slot=slot
   el.setAttribute('role','button');el.setAttribute('tabindex','0')
-  el.setAttribute('aria-label','Open source: '+s.label)
+  el.setAttribute('aria-label',tr('Open source: ')+s.label)
   el.title=s.label
   el.textContent=s.short
   if(!s.valid)el.classList.add('missing')
@@ -64,10 +64,10 @@ function wordParts(doc,found,para,run,foot,notes){
 }
 function editorBar(){
  const tool=(k,i,l)=>icon('fmt:'+k,i,l)
- return '<div class="format13" role="group" aria-label="Formatting">'+tool('undo','Undo2','Undo')+tool('redo','Redo2','Redo')+
- '<i></i><select id="style13" aria-label="Paragraph style"><option value="plain">Normal</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="quote">Block quote</option></select><i></i>'+
- tool('bold','Bold','Bold')+tool('italic','Italic','Italic')+tool('bullet','List','Bulleted list')+tool('ordered','ListOrdered','Numbered list')+tool('clear','RemoveFormatting','Clear formatting')+
- '<i></i>'+btn('citation','Insert citation','Quote','linkbtn')+'<span class="grow"></span>'+icon('focus','Maximize2','Focus mode')+'</div>'
+ return '<div class="format13" role="group" aria-label="'+tr('Formatting')+'">'+tool('undo','Undo2',tr('Undo'))+tool('redo','Redo2',tr('Redo'))+
+ '<i></i><select id="style13" aria-label="'+tr('Paragraph style')+'"><option value="plain">'+tr('Normal')+'</option><option value="h1">'+tr('Heading 1')+'</option><option value="h2">'+tr('Heading 2')+'</option><option value="quote">'+tr('Block quote')+'</option></select><i></i>'+
+ tool('bold','Bold',tr('Bold'))+tool('italic','Italic',tr('Italic'))+tool('bullet','List',tr('Bulleted list'))+tool('ordered','ListOrdered',tr('Numbered list'))+tool('clear','RemoveFormatting',tr('Clear formatting'))+
+ '<i></i>'+btn('citation',tr('Insert citation'),'Quote','linkbtn')+'<span class="grow"></span>'+icon('focus','Maximize2',tr('Focus mode'))+'</div>'
 }
 function toolbarState(){
  const f=editor.getFormat(caret.index,caret.length)
@@ -106,7 +106,7 @@ function writeAt(text,pos,remove=0){
  const patch=typeof text==='string'?asDelta(text):text
  const edits=new Delta().retain(pos).delete(remove).concat(patch)
  const next=editor.getContents().compose(edits)
- if(plain(next.ops).length>limit)throw Error('This draft exceeds 150,000 characters. Split it before inserting more text.')
+ if(plain(next.ops).length>limit)throw Error(tr('This draft exceeds 150,000 characters. Split it before inserting more text.'))
  editor.history.cutoff()
  editor.updateContents(edits,'user');editor.history.cutoff()
  place(pos+patch.length())
@@ -142,10 +142,10 @@ function freshOutline(){
 }
 function paintMeta(){
  const outline=freshOutline()
- $$('.outline13').forEach(box=>{box.innerHTML=outline.map(k=>'<button data-a="jump:'+k.pos+'" class="level'+k.level+'" title="'+esc(k.title)+'">'+ico('Heading'+k.level,14)+'<span>'+esc(k.title||'Untitled heading')+'</span></button>').join('')||'<div class="caption">No headings yet</div>'})
+ $$('.outline13').forEach(box=>{box.innerHTML=outline.map(k=>'<button data-a="jump:'+k.pos+'" class="level'+k.level+'" title="'+esc(k.title)+'">'+ico('Heading'+k.level,14)+'<span>'+esc(k.title||tr('Untitled heading'))+'</span></button>').join('')||'<div class="caption">'+tr('No headings yet')+'</div>'})
 }
 function buildEditor(){
- editor=new Quill('#prose',{theme:null,formats:['source13','header','bold','italic','blockquote','list'],placeholder:'Start with a question, an observation or a claim…',modules:{toolbar:false,history:{delay:700,maxStack:120,userOnly:true}}})
+ editor=new Quill('#prose',{theme:null,formats:['source13','header','bold','italic','blockquote','list'],placeholder:tr('Start with a question, an observation or a claim…'),modules:{toolbar:false,history:{delay:700,maxStack:120,userOnly:true}}})
  const root=editor.root
  root.addEventListener('copy',copySelection,true)
  root.addEventListener('cut',e=>{if(copySelection(e)){editor.deleteText(caret.index,caret.length,'user');place(caret.index)}},true)
@@ -159,7 +159,7 @@ function buildEditor(){
   e.clipboardData.setData('application/x-confield',JSON.stringify({doc:paper.id,ops}))
   return true
  }
- root.setAttribute('aria-label','Draft body');root.setAttribute('aria-multiline','true');root.setAttribute('role','textbox');root.spellcheck=false
+ root.setAttribute('aria-label',tr('Draft body'));root.setAttribute('aria-multiline','true');root.setAttribute('role','textbox');root.spellcheck=false
  root.addEventListener('paste',e=>{
   e.preventDefault();e.stopImmediatePropagation()
   const own=e.clipboardData.getData('application/x-confield')
@@ -170,7 +170,7 @@ function buildEditor(){
     for(const o of data.ops)clone.insert(typeof o.insert==='string'?o.insert:{source13:o.insert.source13})
     writeAt(clone,caret.index,caret.length);return
    }
-  }catch{say('Use Insert citation to reconnect the source.')}
+  }catch{say(tr('Use Insert citation to reconnect the source.'))}
   const t=e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')
   if(t)try{writeAt(t,caret.index,caret.length)}catch(e){fail(e.message)}
  },true)
@@ -181,13 +181,11 @@ function buildEditor(){
   e.preventDefault()
   const s=reference(el.dataset.slot)
   if(s.valid)openSource(s.item.id,s.ref,editor.getIndex(Quill.find(el)))
-  else fail('Source not found. Restore an earlier version or remove this citation and insert it again.')
+  else fail(tr('Source not found. Restore an earlier version or remove this citation and insert it again.'))
  }
  root.addEventListener('mousedown',e=>{if(e.target.closest('.inline-ref'))e.preventDefault()})
  root.addEventListener('click',openChip)
  root.addEventListener('keydown',e=>{if(!e.isComposing&&['Enter',' '].includes(e.key)&&e.target.closest('.inline-ref')){e.stopImmediatePropagation();openChip(e)}},true)
- $('#style13').onchange=e=>format13(e.target.value)
- $('.format13').onmousedown=e=>{if(e.target.closest('button'))e.preventDefault()}
  editor.on('editor-change',(type,range)=>{
   if(type==='selection-change'&&range&&!syncing&&!modal.open&&paper){
    caret={index:range.index,length:range.length};toolbarState();selectionTools()
@@ -198,7 +196,7 @@ function buildEditor(){
   const ops=editor.getContents().ops,t=plain(ops)
   if(t.length>limit){
    syncing=true;editor.setContents(prior,'silent');editor.history.clear();syncing=false
-   fail('Insertion canceled. Split drafts longer than 150,000 characters.');return
+   fail(tr('Insertion canceled. Split drafts longer than 150,000 characters.'));return
   }
   paper.ops=ops;changed();paintMeta()
   queueMicrotask(()=>{const rng=editor.getSelection();if(rng)caret={index:rng.index,length:rng.length};toolbarState()})

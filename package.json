@@ -1,6 +1,6 @@
 {
   "name": "confield-desktop",
-  "version": "1.4.0-beta.2",
+  "version": "1.4.0-beta.3",
   "private": true,
   "license": "Apache-2.0",
   "description": "ConField: A local-first workspace for field research and writing",

@@ -1,5 +1,12 @@
 # ConField changelog
 
+## v1.4.0-beta.3 · Bilingual edition
+
+- Switch between English and Simplified Chinese from the project list or editor. The choice persists across restarts.
+- Search in either language. The 12 built-in tools, sample project, citation labels and new draft outlines follow the selected language.
+- Existing research content and custom templates stay in their original language. Switching does not reset the editor or its undo history.
+- [English guide](docs/guide.md) · [简体中文手册](docs/guide.zh-Hans.md)
+
 ## v1.4.0-beta.2 · English edition
 
 - English app menus, editor, dialogs, messages, sample project and 12 research tools.

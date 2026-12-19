@@ -177,3 +177,10 @@ button.primary{background:var(--pine);color:var(--on);font-weight:550}
  dialog header,dialog footer{position:static}
  dialog{max-width:96%}
 }
+.language{display:inline-flex;align-items:center;gap:3px;min-height:34px;color:var(--muted)}
+.language select{font-size:.875rem;min-width:98px;min-height:34px;border:0;background-color:transparent;padding-block:4px;padding-inline-start:5px}
+:lang(zh-Hans) .brand{font-size:1rem}
+:lang(zh-Hans) #prose .ql-editor{font-family:"Songti SC","STSong",serif;line-height:1.9}
+@media(max-width:1120px){#top{gap:4px;padding-inline:10px}#top .language svg{display:none}}
+@media(max-width:940px){#status{order:2;flex-basis:100%;padding-inline-start:9px}}
+@media(max-width:640px){.language select{font-size:1rem}}

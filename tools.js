@@ -2,9 +2,15 @@ const aliases={
  compare:'literature review compare sources compare papers',counter:'counterexample counterargument alternative explanation conflicting evidence',trace:'reading notes reference cards citation cards',
  archive:'archives history corroborate accounts',check:'check footnotes references citations verify links',review:'peer review response revisions',proposal:'funding proposal grant application',interview:'interview questions qualitative fieldwork',concept:'operationalization measurement indicators variables',talk:'conference talk slides presentation defense',survey:'questionnaire scales survey design',teaching:'seminar discussion classroom'
 }
-const tasks=()=>[...skills.filter(t=>t.id!=='local'),...project.templates]
+const tasks=()=>[...skills.map(t=>isChinese()?{...t,...chineseSkills[t.id]}:t),...project.templates]
+const chineseAliases={
+ compare:'写文献综述 文献对比 资料对照 比较文献 写综述',counter:'找反证 找反例 反驳观点 相反解释 替代解释',
+ trace:'读书笔记 文献笔记 文献卡片',archive:'史料比对 交叉验证 多重证据',check:'核对引文 检查脚注 查引用 出处校验',
+ review:'回复审稿意见 审稿意见回复 返修',proposal:'课题申请 写项目书',interview:'访谈问题 采访提纲 提问清单',
+ concept:'概念界定 指标设计 变量定义',talk:'做ppt 学术汇报 答辩',survey:'问卷设计 调查表',teaching:'课堂研讨 教学设计'
+}
 function tools(){
- show('Research tools','<section><input type="search" aria-label="Search tools" id="search" placeholder="Counterexamples, literature review, citations"><div class="row filters">'+btn('filter:all','All')+btn('filter:fav','Favorites')+btn('filter:mine','My templates')+'</div><div id="results"></div></section><footer>'+btn('template','New template','Plus')+'</footer>','large')
+ show(tr('Research tools'),'<section><input type="search" aria-label="'+tr('Search tools')+'" id="search" placeholder="'+tr('Counterexamples, literature review, citations')+'"><div class="row filters">'+btn('filter:all',tr('All'))+btn('filter:fav',tr('Favorites'))+btn('filter:mine',tr('My templates'))+'</div><div id="results"></div></section><footer>'+btn('template',tr('New template'),'Plus')+'</footer>','large')
  $('#search').oninput=()=>actions.filter('all')
  $('#search').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#results button')?.click()}}
  actions.filter('all');$('#search').focus()
@@ -18,34 +24,34 @@ function task(id){
  const selected=new Set(used().map(i=>i.id))
  const issue=refList().some(r=>!r.valid)
  if(id==='check'){
-  show('Check citations','<section><p>'+quantity(refList().length,'citation')+' across '+quantity(used().length,'source')+'. '+(issue?'Remove broken citations and insert them again.':'This checks links within the project, not whether the sources support the argument.')+'</p>'+refList().map((r,i)=>btn('ref:'+i,r.label,'Quote','wide')).join('')+'</section>')
+  show(tr('Check citations'),'<section><p>'+quantity(refList().length,'citation')+tr(' across ')+quantity(used().length,'source')+(isChinese()?'。':'. ')+(issue?tr('Remove broken citations and insert them again.'):tr('This checks links within the project, not whether the sources support the argument.'))+'</p>'+refList().map((r,i)=>btn('ref:'+i,r.label,'Quote','wide')).join('')+'</section>')
   return
  }
  const min=t.engine==='matrix'?2:t.engine==='trace'?1:0
  if(min>project.items.length){
-  show(t.title,'<section><p>Add at least '+quantity(min,'source')+'. </p>'+btn('import','Import sources','Import','primary')+btn('note','New note','NotebookPen')+'</section>');return
+  show(t.title,'<section><p>'+tr('Add at least ')+quantity(min,'source')+(isChinese()?'。':'.')+'</p>'+btn('import',tr('Import sources'),'Import','primary')+btn('note',tr('New note'),'NotebookPen')+'</section>');return
  }
- show(t.title,'<section><small>Local template · Review before inserting</small>'+
- (selection?'<label class="row"><input type="checkbox" id="scope" checked>Use selected text</label>':'')+
- (needs&&project.items.length?'<details '+(selected.size<min?'open':'')+'><summary>Choose sources</summary>'+project.items.map(i=>'<label class="row"><input class="pick" type="checkbox" value="'+i.id+'" '+(selected.has(i.id)?'checked':'')+'>'+esc(i.code+' · '+i.name)+'</label>').join('')+'</details>':'')+
- '<div id="parts"></div></section><footer>'+btn('allParts','Clear all')+'<span id="chosen" role="status"></span><span class="grow"></span>'+btn('put:end','Add to end','ArrowDownToLine')+btn('put:here',caret.length?'Insert after selection':'Insert at cursor','TextCursorInput','primary')+'</footer>','large')
+ show(t.title,'<section><small>'+tr('Local template · Review before inserting')+'</small>'+
+ (selection?'<label class="row"><input type="checkbox" id="scope" checked>'+tr('Use selected text')+'</label>':'')+
+ (needs&&project.items.length?'<details '+(selected.size<min?'open':'')+'><summary>'+tr('Choose sources')+'</summary>'+project.items.map(i=>'<label class="row"><input class="pick" type="checkbox" value="'+i.id+'" '+(selected.has(i.id)?'checked':'')+'>'+esc(i.code+' · '+i.name)+'</label>').join('')+'</details>':'')+
+ '<div id="parts"></div></section><footer>'+btn('allParts',tr('Clear all'))+'<span id="chosen" role="status"></span><span class="grow"></span>'+btn('put:end',tr('Add to end'),'ArrowDownToLine')+btn('put:here',caret.length?tr('Insert after selection'):tr('Insert at cursor'),'TextCursorInput','primary')+'</footer>','large')
  const update=()=>{
   const picked=$$('.pick:checked').map(b=>project.items.find(i=>i.id===b.value))
-  const q=($('#scope')?.checked?selection:paper.question)||'[Fill in]'
-  const lines=picked.length<min?[]:t.engine==='matrix'?['Guiding question: '+q,...picked.map(i=>i.code+' · '+types[i.kind][0]+'\nWhat was observed? Where is the evidence in this source?\nWhat can this source not explain?'),'Where do these accounts disagree? What other evidence could resolve it?']:
-   t.engine==='trace'?picked.map(i=>i.code+' · '+types[i.kind][0]+'\nLocation in source:\nKey passage and context:\nProposed interpretation:'):
-   t.steps.map(v=>v.replace(/\{question\}|\{sources\}/g,m=>m==='{question}'?q:picked.map(i=>i.code).join(', ')||'[Fill in]'))
-  $('#parts').innerHTML=lines.map((t,j)=>'<label class="part"><input type="checkbox" checked value="'+j+'"><span>'+esc(t)+'</span></label>').join('')||'<p>Choose at least '+quantity(min,'source')+'. </p>'
+  const q=($('#scope')?.checked?selection:paper.question)||tr('[Fill in]')
+  const lines=picked.length<min?[]:t.engine==='matrix'?[tr('Guiding question: ')+q,...picked.map(i=>i.code+' · '+tr(types[i.kind][0])+'\n'+tr('What was observed? Where is the evidence in this source?')+'\n'+tr('What can this source not explain?')),tr('Where do these accounts disagree? What other evidence could resolve it?')]:
+   t.engine==='trace'?picked.map(i=>i.code+' · '+tr(types[i.kind][0])+'\n'+tr('Location in source:')+'\n'+tr('Key passage and context:')+'\n'+tr('Proposed interpretation:')):
+   t.steps.map(v=>v.replace(/\{question\}|\{sources\}/g,m=>m==='{question}'?q:picked.map(i=>i.code).join(', ')||tr('[Fill in]')))
+  $('#parts').innerHTML=lines.map((t,j)=>'<label class="part"><input type="checkbox" checked value="'+j+'"><span>'+esc(t)+'</span></label>').join('')||'<p>'+tr('Choose at least ')+quantity(min,'source')+(isChinese()?'。':'.')+'</p>'
   const count=()=>{
    const n=$$('#parts input:checked').length
-   $('#chosen').textContent='Selected '+n+' / '+lines.length
-   $('[data-a=allParts] span').textContent=n===lines.length?'Clear all':'Select all'
+   $('#chosen').textContent=tr('Selected ')+n+' / '+lines.length
+   $('[data-a=allParts] span').textContent=n===lines.length?tr('Clear all'):tr('Select all')
    $$('[data-a^="put:"]').forEach(b=>b.disabled=!n)
   }
   actions.allParts=()=>{const flag=$$('#parts input:checked').length!==lines.length;$$('#parts input').forEach(b=>b.checked=flag);count()}
   actions.put=k=>{
    const text=$$('#parts input:checked').map(b=>lines[+b.value]).join('\n\n')
-   if(text.length+editor.getLength()+2>limit)throw Error('Select fewer sections and try again.')
+   if(text.length+editor.getLength()+2>limit)throw Error(tr('Select fewer sections and try again.'))
    closeDlg();insert(text,k==='end')
   }
   $('#parts').onchange=count;count()
@@ -59,13 +65,13 @@ function base64(text){
 }
 async function makeBody(ext){
  const list=refList()
- if(list.some(r=>!r.valid))throw Error('Fix broken citations before exporting.')
+ if(list.some(r=>!r.valid))throw Error(tr('Fix broken citations before exporting.'))
  const files=used().filter(i=>i.size).map(({code,id,digest})=>({code,id,digest}))
  if(files.length){
   const invalid=await call('verify',{project:project.id,files})
-  if(invalid.length)throw Error('Missing or changed copies: '+invalid.join(', ')+'. Restore the copies or reimport the files and replace their citations.')
+  if(invalid.length)throw Error(tr('Missing or changed copies: ')+invalid.join(', ')+tr('. Restore the copies or reimport the files and replace their citations.'))
  }
- const title=paper.title||'Untitled draft'
+ const title=paper.title||tr('Untitled draft')
  const foot=r=>r.label
  if(ext==='md'){
   const notes=[]
@@ -82,10 +88,10 @@ async function makeBody(ext){
 Object.assign(actions,{
  tools,task,audit:()=>task('check'),
  filter(g){
-  const q=$('#search').value.trim().toLowerCase().replace(/^(please |help me |i want to )+/,'').split(/[\s,.?!]+/).filter(Boolean)
-  const rows=tasks().filter(t=>(g==='all'||(g==='mine'?t.personal:project.favorites.includes(t.id)))&&q.every(w=>[t.title,t.desc,aliases[t.id]].join(' ').toLowerCase().includes(w)))
+  const q=$('#search').value.trim().toLowerCase().replace(/^(please |help me |i want to )+/,'').replace(/^(请|帮我|我想|做一下)+/,'').split(/[\s,.?!，。？！]+/).filter(Boolean)
+  const rows=tasks().filter(t=>(g==='all'||(g==='mine'?t.personal:project.favorites.includes(t.id)))&&q.every(w=>[t.title,t.desc,aliases[t.id],chineseAliases[t.id],chineseSkills[t.id]?.title,skills.find(s=>s.id===t.id)?.title].join(' ').toLowerCase().includes(w)))
   $$('.filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==='filter:'+g))
-  $('#results').innerHTML=rows.map(t=>'<div class="row tool">'+btn('task:'+t.id,t.title,t.icon)+icon('star:'+t.id,project.favorites.includes(t.id)?'BookmarkCheck':'Bookmark',project.favorites.includes(t.id)?'Remove from favorites':'Add to favorites')+'</div>').join('')||'<p>No matching tools. Change the search or select All.</p>'
+  $('#results').innerHTML=rows.map(t=>'<div class="row tool">'+btn('task:'+t.id,t.title,t.icon)+icon('star:'+t.id,project.favorites.includes(t.id)?'BookmarkCheck':'Bookmark',project.favorites.includes(t.id)?tr('Remove from favorites'):tr('Add to favorites'))+'</div>').join('')||'<p>'+tr('No matching tools. Change the search or select All.')+'</p>'
  },
  star(id){
   const list=project.favorites
@@ -94,29 +100,29 @@ Object.assign(actions,{
   $('[data-a="star:'+id+'"]')?.focus()
  },
  template(){
-  show('New template','<section>'+field('templateName','Template name')+'<label>Template text<textarea id="steps" rows="8" maxlength="6000">Question: {question}\n\nSource IDs: {sources}\n\nWhat still needs verification?</textarea></label></section><footer>'+btn('saveTemplate','Save template','Check','primary')+'</footer>')
+  show(tr('New template'),'<section>'+field('templateName',tr('Template name'))+'<label>'+tr('Template text')+'<textarea id="steps" rows="8" maxlength="6000">'+tr('Question: ')+'{question}\n\n'+tr('Source IDs: ')+'{sources}\n\n'+tr('What still needs verification?')+'</textarea></label></section><footer>'+btn('saveTemplate',tr('Save template'),'Check','primary')+'</footer>')
  },
  saveTemplate(){
   const title=$('#templateName').value.trim(),text=$('#steps').value.trim()
-  if(!title||!text)throw Error('Enter a name and template text.')
+  if(!title||!text)throw Error(tr('Enter a name and template text.'))
   project.templates.push({id:uid(),title,steps:text.split(/\n\n+/),engine:'form',icon:'NotebookPen',personal:true})
   changed();tools();actions.filter('mine')
  },
  export(){
-  show('Export draft','<section><p>The export includes the draft and '+quantity(refList().length,'citation')+'. Footnotes include source IDs and locations, not filenames, the research question or source memos.</p><p>Review the evidence and check the text for identifying information.</p>'+btn('output:docx','Word document · native footnotes','FileText','wide')+btn('output:md','Markdown · footnote markers','Download','wide')+'</section>')
+  show(tr('Export draft'),'<section><p>'+tr('The export includes the draft and ')+quantity(refList().length,'citation')+tr('. Footnotes include source IDs and locations, not filenames, the research question or source memos.')+'</p><p>'+tr('Review the evidence and check the text for identifying information.')+'</p>'+btn('output:docx',tr('Word document · native footnotes'),'FileText','wide')+btn('output:md',tr('Markdown · footnote markers'),'Download','wide')+'</section>')
  },
  async output(ext){
-  if(!plain(paper.ops).trim())throw Error('Add text to your draft before exporting.')
+  if(!plain(paper.ops).trim())throw Error(tr('Add text to your draft before exporting.'))
   const holder=$('#modal section')
   const buttons=$$('#modal button')
   if(holder){
    buttons.forEach(b=>b.disabled=true)
-   holder.insertAdjacentHTML('beforeend','<p role="status" id="verify">Checking source copies. Large files may take a moment…</p>')
+   holder.insertAdjacentHTML('beforeend','<p role="status" id="verify">'+tr('Checking source copies. Large files may take a moment…')+'</p>')
   }
   try{
    const body=await makeBody(ext)
    if(holder&&!holder.isConnected)return
-   if(await call('export',{ext,title:paper.title||'Draft',body})){closeDlg();say('Draft exported')}
+   if(await call('export',{ext,title:paper.title||tr('Draft'),body})){closeDlg();say(tr('Draft exported'))}
   }finally{buttons.forEach(b=>b.disabled=false);$('#verify')?.remove()}
  }
 })

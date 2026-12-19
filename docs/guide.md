@@ -1,8 +1,8 @@
 # ConField user guide
 
-**Version 1.4.0-beta.2 · English edition for Apple silicon Macs**
+**Version 1.4.0-beta.3 · English and Simplified Chinese for Apple silicon Macs**
 
-[Download the Mac app](https://github.com/sashimis/ConField/releases/download/v1.4.0-beta.2/ConField-v1.4.0-beta.2-macOS-arm64.zip) · [Release notes](https://github.com/sashimis/ConField/releases/tag/v1.4.0-beta.2) · [Send feedback](https://github.com/sashimis/ConField/issues/new/choose)
+[Download the Mac app](https://github.com/sashimis/ConField/releases/download/v1.4.0-beta.3/ConField-v1.4.0-beta.3-macOS-arm64.zip) · [Release notes](https://github.com/sashimis/ConField/releases/tag/v1.4.0-beta.3) · [Send feedback](https://github.com/sashimis/ConField/issues/new/choose)
 
 ## Open ConField
 
@@ -10,7 +10,15 @@ Unzip the Mac download and open **ConField.app**. You can move the app without m
 
 ConField runs without an account, AI model, Python installation or external database. Start with fictional or de-identified material.
 
-**Upgrading from beta 1?** Close the earlier app first and back up the workspace. Both versions use the same workspace on the same Mac account. Existing drafts, notes, filenames, custom templates and previously created sample projects stay in their original language. The English interface does not translate your research data. Existing projects can still use their earlier attachment folders. Do not rename those folders.
+## Switch languages
+
+[简体中文手册](guide.zh-Hans.md)
+
+Choose **English** or **简体中文** at the top left of the project list or editor. Close any open dialog first. English is the initial default. ConField remembers your choice on this Mac, even after you quit. System file pickers may follow the macOS language.
+
+Switching updates the menus, built-in templates and source locations. Search for a tool in either language. New sample projects and outlines use the selected language. Your writing, notes, filenames, custom templates and earlier samples do not change. Select a language before exporting to set the language of generated footnote labels.
+
+**Upgrading from an earlier beta?** Close the earlier app first and back up the workspace. The versions use the same workspace on the same Mac account. Do not rename earlier attachment folders.
 
 ## Follow a citation in the sample
 

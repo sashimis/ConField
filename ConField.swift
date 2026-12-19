@@ -32,7 +32,7 @@ func transfer(_ url:URL,into output:FileHandle?=nil)throws->String{
     }
     return Data(hash.finalize()).base64EncodedString()
 }
-func ingest(_ urls:[URL],_ base:URL)->[[String:Any]]{
+func ingest(_ urls:[URL],_ base:URL,_ copyError:String)->[[String:Any]]{
     return urls.map{ u in
         do{
             let ext=u.pathExtension.lowercased()
@@ -49,7 +49,7 @@ func ingest(_ urls:[URL],_ base:URL)->[[String:Any]]{
                 guard try target.resourceValues(forKeys:[.fileSizeKey]).fileSize==size else{throw Issue("The file changed during import. Try again.")}
             }catch{try? output.close();try? fm.removeItem(at:target);throw error}
             return ["name":u.lastPathComponent,"id":id,"kind":kind,"size":size,"digest":digest]
-        }catch{return ["error":u.lastPathComponent+": Copy failed. Check the format, permissions and available disk space."]}
+        }catch{return ["error":u.lastPathComponent+copyError]}
     }
 }
 func create(_ url:URL)throws->URL{
@@ -88,6 +88,14 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
     var root:URL!
     var lockFD:Int32 = -1
     var closing=false
+    var language="en"
+    var languageFile:URL {root.appendingPathComponent("language.txt")}
+    let chinese:[String:String]={
+        guard let u=Bundle.main.url(forResource:"zh-Hans",withExtension:"json"),
+              let bytes=try? Data(contentsOf:u) else{return [:]}
+        return (try? JSONDecoder().decode([String:String].self,from:bytes)) ?? [:]
+    }()
+    func tr(_ text:String)->String{language=="zh-Hans" ? (chinese[text] ?? text) : text}
     var ready=false
     var dirty=false
     var phase=""
@@ -118,8 +126,9 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 DispatchQueue.main.asyncAfter(deadline:.now()+50){exit(7)}
             }
             root=root.resolvingSymlinksInPath()
+            if (try? String(contentsOf:languageFile,encoding:.utf8))=="zh-Hans"{language="zh-Hans"}
             lockFD=open(root.appendingPathComponent("active.lock").path,O_RDWR|O_CREAT,0o600)
-            guard lockFD>=0,flock(lockFD,LOCK_EX|LOCK_NB)==0 else{throw Issue("Workspace unavailable. Close other ConField windows and check folder permissions.")}
+            guard lockFD>=0,flock(lockFD,LOCK_EX|LOCK_NB)==0 else{throw Issue(tr("Workspace unavailable. Close other ConField windows and check folder permissions."))}
         }catch{if !phase.isEmpty{print(error);exit(2)};NSAlert(error:error).runModal();exit(1)}
         let config=WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -128,14 +137,20 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         web.navigationDelegate=self
         let size=NSScreen.main?.visibleFrame.size ?? NSSize(width:1366,height:820)
         win=NSWindow(contentRect:NSRect(x:0,y:0,width:min(size.width-40,1400),height:min(size.height-90,880)),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        win.isReleasedWhenClosed=false;win.title="ConField  ·  Research Workspace    V1.4";win.minSize=NSSize(width:720,height:510)
+        win.isReleasedWhenClosed=false;win.minSize=NSSize(width:720,height:510)
         win.contentView=web;win.delegate=self;win.center()
+        updateLanguage()
+        if phase.isEmpty{win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
+        web.loadFileURL(previewFile,allowingReadAccessTo:previewFile)
+    }
+    func updateLanguage(){
+        win.title="ConField  ·  "+tr("Research Workspace")+"    V1.4"
         let bar=NSMenu()
         func menu(_ name:String,_ entries:[(String,String,String)]){
-            let item=bar.addItem(withTitle:name,action:nil,keyEquivalent:"")
-            let m=NSMenu(title:name);item.submenu=m
+            let item=bar.addItem(withTitle:tr(name),action:nil,keyEquivalent:"")
+            let m=NSMenu(title:tr(name));item.submenu=m
             for (label,selector,key) in entries{
-                let a=m.addItem(withTitle:label,action:Selector(selector),keyEquivalent:key)
+                let a=m.addItem(withTitle:tr(label),action:Selector(selector),keyEquivalent:key)
                 if selector=="action:" {a.target=self}
             }
         }
@@ -144,8 +159,6 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         menu("Edit",[("Undo","undo:","z"),("Redo","redo:","Z"),("Cut","cut:","x"),("Copy","copy:","c"),("Paste","paste:","v"),("Select All","selectAll:","a")])
         menu("View",[("Zoom In","action:","="),("Zoom Out","action:","-"),("Actual Size","action:","0")])
         NSApp.mainMenu=bar
-        if phase.isEmpty{win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
-        web.loadFileURL(previewFile,allowingReadAccessTo:previewFile)
     }
     @objc func action(_ s:NSMenuItem){
         let k=s.keyEquivalent
@@ -166,8 +179,8 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         web.callAsyncJavaScript("return await leave()",arguments:[:],in:nil,in:.page){r in
             self.closing=false
             if case .success(let value)=r,value as? Bool==true{sender.reply(toApplicationShouldTerminate:true);return}
-            let a=NSAlert();a.messageText="Could not confirm the save";a.informativeText="Return to the draft to retry or export. Quitting now will discard unsaved changes."
-            a.addButton(withTitle:"Return to Draft");a.addButton(withTitle:"Discard and Quit")
+            let a=NSAlert();a.messageText=self.tr("Could not confirm the save");a.informativeText=self.tr("Return to the draft to retry or export. Quitting now will discard unsaved changes.")
+            a.addButton(withTitle:self.tr("Return to Draft"));a.addButton(withTitle:self.tr("Discard and Quit"))
             sender.reply(toApplicationShouldTerminate:a.runModal() == .alertSecondButtonReturn)
         }
         return .terminateLater
@@ -197,11 +210,11 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         let video=kinds[u.pathExtension]=="video"
         let panel=NSPanel(contentRect:NSRect(x:0,y:0,width:620,height:video ? 386:110),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
         movie=panel;panel.delegate=self;panel.isReleasedWhenClosed=false;panel.isFloatingPanel=true
-        panel.title="ConField · "+(video ? "Video":"Audio")
+        panel.title="ConField · "+tr(video ? "Video":"Audio")
         let media=AVPlayer(url:u)
         player.player=media;player.controlsStyle=video ? .floating:.inline
         media.seek(to:CMTime(seconds:seconds,preferredTimescale:600),toleranceBefore:.zero,toleranceAfter:.zero)
-        let mark=NSButton(title:"Use Current Time",target:self,action:#selector(stamp))
+        let mark=NSButton(title:self.tr("Use Current Time"),target:self,action:#selector(stamp))
         let area=panel.contentView!
         for child in [player as NSView,mark]{
             child.translatesAutoresizingMaskIntoConstraints=false;area.addSubview(child)
@@ -228,7 +241,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         dirty=false
     }
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage,replyHandler reply:@escaping(Any?,String?)->Void){
-        guard message.frameInfo.isMainFrame,let data=message.body as? [String:Any],let op=data["op"] as? String else{reply(nil,"Please reopen ConField.");return}
+        guard message.frameInfo.isMainFrame,let data=message.body as? [String:Any],let op=data["op"] as? String else{reply(nil,self.tr("Please reopen ConField."));return}
         func ok(_ v:Any){reply(v,nil)}
         do{
             let project=data["project"] as? String ?? ""
@@ -241,6 +254,15 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
             }
             func file()throws->URL{try asset(data["id"] as? String ?? "",base())}
             switch op{
+            #if VERIFY
+            case "menuTest":ok(NSApp.mainMenu?.items[1].submenu?.title ?? "")
+            #endif
+            case "language":
+                if let lang=data["locale"] as? String,["en","zh-Hans"].contains(lang){
+                    try Data(lang.utf8).write(to:languageFile,options:.atomic)
+                    language=lang;updateLanguage()
+                }
+                ok(language)
             case "load":
                 if !fm.fileExists(atPath:state.path){ok("");return}
                 ok(try String(contentsOf:state,encoding:.utf8))
@@ -261,9 +283,10 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 NSWorkspace.shared.activateFileViewerSelecting([u]);ok(true)
             case "import":
                 let dir=try base()
+                let copyError=tr(": Copy failed. Check the format, permissions and available disk space.")
                 func copy(_ urls:[URL]){
                     self.io.async{
-                        let result=ingest(urls,dir)
+                        let result=ingest(urls,dir,copyError)
                         DispatchQueue.main.async{reply(result,nil)}
                     }
                 }
@@ -272,7 +295,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                     copy(try fm.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil).sorted{$0.path<$1.path});return
                 }
                 let panel=NSOpenPanel()
-                panel.title="Import Sources";panel.allowsMultipleSelection=true
+                panel.title=self.tr("Import Sources");panel.allowsMultipleSelection=true
                 panel.allowedContentTypes=kinds.keys.compactMap{UTType(filenameExtension:$0)}
                 panel.beginSheetModal(for:win){value in if value == .OK{copy(panel.urls)}else{ok([])}}
             case "verify":
@@ -289,7 +312,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 let u=try file(),page=data["page"] as? Int ?? 1
                 io.async{
                     do{let result=try preview(u,page);DispatchQueue.main.async{reply(result,nil)}}
-                    catch{DispatchQueue.main.async{reply(nil,"Cannot preview. Check the page number and file format, or open the copy in Finder.")}}
+                    catch{DispatchQueue.main.async{reply(nil,self.tr("Cannot preview. Check the page number and file format, or open the copy in Finder."))}}
                 }
             case "play":
                 let u=try file()
@@ -299,20 +322,20 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
             case "export":
                 guard let ext=data["ext"] as? String,["docx","md","txt"].contains(ext),let bytes=Data(base64Encoded:data["body"] as? String ?? ""),!bytes.isEmpty else{throw Issue("Shorten the draft and try again.")}
                 let format=DateFormatter();format.dateFormat="yyyyMMdd";format.timeZone=TimeZone(identifier:"Asia/Shanghai")
-                let name=format.string(from:Date())+"-"+String((data["title"] as? String ?? "Draft").filter{!"/:\n\r".contains($0)}.prefix(44))+"_V1.4."+ext
+                let name=format.string(from:Date())+"-"+String((data["title"] as? String ?? tr("Draft")).filter{!"/:\n\r".contains($0)}.prefix(44))+"_V1.4."+ext
                 if !phase.isEmpty{try bytes.write(to:qa.appendingPathComponent(name),options:.atomic);ok(true);return}
                 let panel=NSSavePanel();panel.nameFieldStringValue=name;panel.allowedContentTypes=[UTType(filenameExtension:ext) ?? .data]
                 panel.beginSheetModal(for:win){v in
                     guard v == .OK,let url=panel.url else{ok(false);return}
-                    do{try bytes.write(to:url,options:.atomic);ok(true)}catch{reply(nil,"Export failed. Choose a writable folder.")}
+                    do{try bytes.write(to:url,options:.atomic);ok(true)}catch{reply(nil,self.tr("Export failed. Choose a writable folder."))}
                 }
             case "snapshot" where !phase.isEmpty:
-                guard let name=data["name"] as? String,["start","write","source","tools","small","library"].contains(name) else{throw Issue("Invalid screenshot name")}
+                guard let name=data["name"] as? String,["start","write","source","tools","small","library","chinese","bilingual"].contains(name) else{throw Issue("Invalid screenshot name")}
                 win.setContentSize(NSSize(width:data["width"] as? Int ?? 1340,height:800))
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.35){
                     let cfg=WKSnapshotConfiguration();cfg.snapshotWidth=NSNumber(value:self.web.frame.width/2)
                     self.web.takeSnapshot(with:cfg){image,_ in
-                        guard let tif=image?.tiffRepresentation,let bmp=NSBitmapImageRep(data:tif),let png=bmp.representation(using:.png,properties:[:]),(try? png.write(to:self.qa.appendingPathComponent(name+".png"))) != nil else{reply(nil,"Screenshot failed");return}
+                        guard let tif=image?.tiffRepresentation,let bmp=NSBitmapImageRep(data:tif),let png=bmp.representation(using:.png,properties:[:]),(try? png.write(to:self.qa.appendingPathComponent(name+".png"))) != nil else{reply(nil,self.tr("Screenshot failed"));return}
                         ok(true)
                     }
                 }
@@ -321,6 +344,6 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 ok(["ready":item.status == .readyToPlay,"time":player.player?.currentTime().seconds ?? 0])
             default:throw Issue("Unknown action. Reopen the workspace.")
             }
-        }catch{reply(nil,(error as? Issue)?.message ?? "Check file permissions and available disk space, then try again.")}
+        }catch{reply(nil,tr((error as? Issue)?.message ?? "Check file permissions and available disk space, then try again."))}
     }
 }

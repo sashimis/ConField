@@ -1,12 +1,18 @@
 # ConField
 
-[Download for Apple silicon](https://github.com/sashimis/ConField/releases/download/v1.4.0-beta.2/ConField-v1.4.0-beta.2-macOS-arm64.zip) · [Release notes and checksums](https://github.com/sashimis/ConField/releases/tag/v1.4.0-beta.2) · [User guide](docs/guide.md) · [Report a problem or suggest a feature](https://github.com/sashimis/ConField/issues/new/choose)
+[Download for Apple silicon](https://github.com/sashimis/ConField/releases/download/v1.4.0-beta.3/ConField-v1.4.0-beta.3-macOS-arm64.zip) · [Release notes and checksums](https://github.com/sashimis/ConField/releases/tag/v1.4.0-beta.3) · [English guide](docs/guide.md) · [简体中文手册](docs/guide.zh-Hans.md) · [Report a problem or suggest a feature](https://github.com/sashimis/ConField/issues/new/choose)
 
 ConField is a local-first research workspace for the humanities and social sciences. Write a draft alongside field notes, recordings, documents and tables. Select a citation to revisit a particular line in an interview, a time range in a recording or a cell in a spreadsheet.
 
 The name combines **Con** from Confucius with **Field** from fieldwork.
 
 ![The ConField editor with a fictional reading room study and two linked sources](docs/workspace.png)
+
+## Switch languages / 切换语言
+
+Use the language menu next to the sidebar button to switch between **English** and **简体中文**. ConField remembers your choice on this Mac. Switching changes the interface and built-in prompts, not the text of an existing project.
+
+点击左上角的语言菜单，选择 **简体中文** 或 **English**。文稿、笔记和材料名称保持原样。首次打开默认使用英文。
 
 ## Try the sample project
 
