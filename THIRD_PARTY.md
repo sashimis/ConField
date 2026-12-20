@@ -20,3 +20,11 @@ The unmodified SheetJS CE file is included under `vendor/` with its
 npm dependencies are pinned in package-lock.json. Development tests use
 Playwright, axe-core and pdf-lib, and require separately installed Chrome
 and FFmpeg. Those tools are not distributed in the desktop app.
+
+## Citations and bibliographic data
+
+- Citation.js core and its BibTeX and RIS plugins, 0.9.0, are distributed under MIT. See [Citation.js](https://github.com/citation-js/citation-js). esbuild is a build tool, not a runtime service.
+- This distribution uses the **CPAL 1.0** option for [citeproc-js](https://github.com/zotero/citeproc-js) 2.5.0, original code copyright 2009–2019 Frank Bennett. The upstream license notice also offers the AGPL option. This does not change the Apache-2.0 license on original ConField code. See [CPAL 1.0](vendor/CPAL-1.0.txt) and [AGPL 3.0](vendor/AGPL-3.0-or-later.txt).
+- Source and build notice (2026-12-20): ConField contributors used esbuild to bundle and minify the unmodified npm processor for the offline web view. No processor source changes were made. The exact editable source is included next to this notice as `Contents/Resources/citeproc_commonjs.js` in the app, with its original header. To obtain it from source, install the locked dependencies and see `node_modules/citeproc/citeproc_commonjs.js` (SHA-256 `5c35342927798f82c8e080aab28432005bf7c146317355e180e43266f222a1ef`). The build recipe is in [build.cjs](build.cjs).
+- The [CSL styles](https://github.com/citation-style-language/styles) include APA 7 (Brenton M. Wiernik and contributors), Chicago 18 author-date (Andrew Dunning) and two GB/T 7714-2025 styles (Zeping Lee). The [CSL locales](https://github.com/citation-style-language/locales) supply English and Simplified Chinese terms. All six files retain their upstream headers and authorship in [vendor/csl](vendor/csl/) and in the app's LICENSES.txt. The originals are bundled without editorial changes under [CC BY-SA 3.0](vendor/CC-BY-SA-3.0.txt). Style names do not imply endorsement or certified compliance.
+- SQLite and PDFKit are supplied by macOS. No bibliography service, research database or AI account is required.

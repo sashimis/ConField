@@ -14,6 +14,7 @@ function fail(message){
  const el=modal.open?$('#warning'):$('#error')
  el.hidden=false
  el.innerHTML='<span>'+esc(message)+'</span>'+(saveFailed?btn('retry',tr('Retry save'),'Save'):'')+icon('dismiss','X',tr('Dismiss'))
+ if(modal.open)el.scrollIntoView({block:'center'})
 }
 function closeDlg(){
  if(!modal.open)return
@@ -27,7 +28,12 @@ function show(title,body,cl='',hook){
  closeHook=hook
  modal.showModal();modal.scrollTop=0
 }
-modal.addEventListener('cancel',e=>{e.preventDefault();if(!importing&&!locked)closeDlg()})
+modal.addEventListener('cancel',e=>{
+ e.preventDefault()
+ if(importing||locked)return
+ if(modal.classList.contains('detailOpen')&&innerWidth<=860)return actions.returnList()
+ closeDlg()
+})
 async function act(key){
  try{
   const [a,...params]=key.split(':')
@@ -35,15 +41,34 @@ async function act(key){
   await actions[a]?.(...params)
  }catch(e){fail(e.message||String(e))}
 }
-function menuAction(key){if(!modal.open&&(paper||key==='newProject'))act(key)}
+function menuAction(key){
+ if(!modal.open&&key==='version'&&reading&&$('#reader').contains(document.activeElement)){
+  if($('#readerMemo').value.trim())return act('saveMemo')
+  return flush().then(ok=>{if(ok)say(bi('No unsaved note text','没有待保存的笔记正文'))})
+ }
+ if(modal.open&&key==='version'){
+  if($('.edit15'))return act('save15')
+  if($('#bodyNote'))return flush().then(ok=>{if(ok)say(bi('Note draft saved','田野笔记已暂存'))})
+  if($('#profile-name'))return act('saveProfile15')
+  return
+ }
+ if(!modal.open&&!paper&&key==='newDoc')return act('newPersonal')
+ if(!modal.open&&(paper||key==='newProject'||key==='import'))act(key==='import'?'chooseFiles':key)
+}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a)})
 document.addEventListener('keydown',e=>{
  if(e.isComposing||e.keyCode===229)return
- if(e.key==='Enter'&&e.target.matches('input:not([type=checkbox]):not([type=search])')){
-  const b=modal.open?$('#modal [data-submit]'):$('#home [data-submit]')
+ if(!e.defaultPrevented&&e.key==='Enter'&&e.target.matches('input:not([type=checkbox]):not([type=search])')){
+  const b=modal.open?$('#modal [data-submit]'):$('#home:not([hidden]) [data-submit]')
   if(b){e.preventDefault();b.click()}
  }
- if(modal.open)return
+ if(modal.open){if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();menuAction('version')}return}
+ if(e.key==='Escape'&&!$('#reader').hidden){
+  e.preventDefault()
+  if(reading)actions.backReader()
+  else hideDock()
+  return
+ }
  if(e.key==='Escape'&&document.body.classList.contains('zen'))act('focus')
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();menuAction('version')}
 })
@@ -56,8 +81,9 @@ function counters(){
  $('#refs').innerHTML=refs.length?'<h2>'+tr('Cited sources')+'</h2>'+refs.map(({label,valid},i)=>btn('ref:'+i,label,valid?'Quote':'CircleAlert')).join(''):''
 }
 function status(){
+ updateReaderStatus();updateDraftState()
  const box=$('#status')
- if(box)box.innerHTML=ico(saveFailed?'CircleAlert':dirty?'Clock3':'CheckCheck',16)+'<span>'+(saveFailed?tr('Save failed'):dirty?tr('Saving…'):tr('Autosaved'))+'</span>'
+ if(box)box.innerHTML=ico(saveFailed?'CircleAlert':dirty?'Clock3':'CheckCheck',16)+'<span>'+(saveFailed?tr('Save failed'):dirty?tr('Saving…'):bi('Draft saved','文稿已保存'))+'</span>'
 }
 function capture(){if(paper&&editor)paper.cursor=caret.index}
 function changed(content=true){
@@ -99,35 +125,45 @@ function versionLabel(label){
  return ({'\u624b\u52a8\u4fdd\u5b58':'Manual','\u5b9a\u65f6\u4fdd\u5b58':'Automatic'})[label]||label
 }
 function checkpoint(label){
- const {title,question,ops,refs}=paper
- const item={title,question,ops,refs:{...refs},label,time:Date.now()}
+ const {title,question,ops,refs,style}=paper
+ const stored={}
+ for(const op of ops){
+  const slot=op.insert.source13
+  if(!slot||!refs[slot])continue
+  const ref=stored[slot]=structuredClone(refs[slot])
+  if(ref.entry&&!ref.snapshot)ref.snapshot=structuredClone(getEntry(ref.entry)?.csl)
+ }
+ const item={title,question,ops,style,sourceTextOnly:paper.sourceTextOnly,refs:stored,label,time:Date.now()}
+ const last=paper.versions[0]
+ if(last&&last.label===label&&last.title===title&&last.question===question&&last.style===style&&
+  metadataKey(last.ops)===metadataKey(ops)&&metadataKey(last.refs)===metadataKey(stored))return
  paper.versions.unshift(item)
  paper.versions=paper.versions.slice(0,12)
 }
 function fresh(title='',text=''){
  return {id:uid(),title,question:'',ops:[{insert:text+'\n'}],refs:{},cursor:0,versions:[],updated:Date.now()}
 }
-const brand=()=>'<div class="brand">'+ico('BookOpenText',27)+'<span>'+(isChinese()?'闻见 ConField':'ConField')+'</span><small>V1.4</small></div>'
+const brand=()=>'<div class="brand">'+ico('BookOpenText',27)+'<span>'+(isChinese()?'闻见 ConField':'ConField')+'</span><small>V1.5.4</small></div>'
 function nav(){
- const body=project?btn('projects',tr('All projects'),'ArrowLeft')+'<div class="current row">'+ico('FolderOpen')+'<b>'+esc(project.name)+'</b></div>'+
- '<div class="railHead">'+tr('Sources')+icon('import','Plus',tr('Import sources'))+'</div>'+
- btn('library',tr('All sources')+' · '+project.items.length,'LibraryBig')+btn('note',project.pendingNote?tr('Resume note'):tr('New field note'),'NotebookPen')+
- '<div class="railHead">'+tr('Drafts')+icon('newDoc','Plus',tr('New draft'))+'</div>'+
+ const body=project?btn('projects',bi('Home','工作台'),'ArrowLeft')+'<div class="current row">'+ico('FolderOpen')+'<b>'+esc(workspaceName(project))+'</b></div>'+
+ '<div class="railHead">'+tr('Sources')+icon('chooseFiles','Plus',tr('Import sources'))+'</div>'+
+ btn('library',tr('All sources')+' · '+project.items.length,'FolderOpen')+btn('note',project.pendingNote?tr('Resume note'):tr('New field note'),'NotebookPen')+
+ '<div class="railHead">'+(project.personal?bi('Writing','独立文稿'):tr('Drafts'))+icon('newDoc','Plus',tr('New draft'))+'</div>'+
  project.docs.map(d=>btn('doc:'+d.id,d.title||tr('Untitled draft'),'FileText',paper===d?'selected':'')).join('')+
  '<div class="railHead">'+tr('Outline')+'</div><div class="outline13"></div>':
- btn('projects',tr('My projects'),'Folders','selected')+btn('newProject',tr('New project'),'FolderPlus')+btn('archived',tr('Archived'),'Archive')
- $('#side').innerHTML=brand()+'<nav>'+body+'</nav><div class="sideEnd">'+btn('root',tr('Workspace folder'),'HardDrive')+'</div>'
+ btn('projects',bi('Home','工作台'),'House','selected')+btn('catalog:reference',bi('References','参考文献'),'BookOpen')+btn('catalog:note',bi('Notes','知识笔记'),'NotebookPen')+btn('newPersonal',bi('New draft','新建独立文稿'),'FilePenLine')+btn('newProject',tr('New project'),'FolderPlus')+btn('archived',tr('Archived'),'Archive')
+ $('#side').innerHTML=brand()+'<nav>'+btn('catalog:all',bi('Personal library','个人知识库'),'LibraryBig','library15')+body+'</nav><div class="sideEnd">'+btn('root',tr('Workspace folder'),'HardDrive')+'</div>'
  if(project)paintMeta()
 }
 function topBar(){
- $('#top').innerHTML=icon('menu','PanelLeft',tr('Toggle sidebar'))+languageControl()+(project?'<div id="status" role="status"></div><span class="grow"></span>'+btn('library',tr('Sources'),'LibraryBig','mobile')+btn('import',tr('Import sources'),'Import','desk')+btn('tools',tr('Research tools'),'Shapes')+icon('history','History',tr('Version history'))+icon('version','Save',tr('Save version'))+btn('export',tr('Export'),'Download','primary'):
- '<b>'+tr('My projects')+'</b><span class="grow"></span>'+btn('root',tr('Workspace folder'),'HardDrive','mobile')+icon('theme','Moon',tr('Switch theme')))
+ $('#top').innerHTML=icon('menu','PanelLeft',tr('Toggle sidebar'))+languageControl()+(project?'<div id="status" role="status"></div><span class="grow"></span>'+icon('catalog:all','LibraryBig',bi('Personal library','个人知识库')).replace('class="icon"','class="icon mobile"')+btn('library',tr('Sources'),'FolderOpen','mobile')+btn('chooseFiles',bi('Import files','导入文件'),'FolderInput','desk')+btn('tools',tr('Research tools'),'Shapes')+icon('history','History',tr('Version history'))+icon('version','Save',tr('Save version'))+btn('export',tr('Export'),'Download','primary'):
+ '<b>'+bi('Home','工作台')+'</b><span class="grow"></span>'+btn('chooseFiles',bi('Drop or select files','拖入或选择文件'),'FolderInput','pickFiles')+btn('catalog:all',bi('Library','知识库'),'LibraryBig','mobile')+icon('theme','Moon',tr('Switch theme')))
  $('#language').value=locale
  $('#language').onchange=e=>switchLanguage(e.target.value)
  status()
 }
 function enter(p,d){
- capture();closeDlg();document.body.classList.remove('zen','collapsed')
+ capture();closeDlg();hideDock(false);document.body.classList.remove('zen','collapsed')
  project=p;paper=d||p?.docs.find(x=>x.id===p.active)||p?.docs[0]
  state.active=p?.id||''
  $('#selection').hidden=true;$('#home').hidden=!!p;$('#write').hidden=!p
@@ -140,18 +176,19 @@ function enter(p,d){
   counters();fit()
  }else renderHome()
  nav();topBar()
- document.title='ConField · '+(p?.name||tr('My projects'))
+ document.title='ConField 1.5.4 · '+(p?workspaceName(p):bi('Home','工作台'))
  $('#main').focus({preventScroll:true})
  if(paper&&paper.cursor)place(paper.cursor)
 }
 let viewingArchive=false
 function renderHome(archived=false){
  viewingArchive=archived
- const list=state.projects.filter(p=>!!p.archived===archived).sort((a,b)=>b.updated-a.updated)
+ const list=state.projects.filter(p=>!p.personal&&!!p.archived===archived).sort((a,b)=>b.updated-a.updated)
  $('#home').innerHTML='<div class="homeBody"><div class="row"><h1>'+(archived?tr('Archived projects'):tr('Research projects'))+'</h1><span class="grow"></span>'+(archived?btn('projects',tr('Back to projects'),'ArrowLeft'):list.length?btn('newProject',tr('New project'),'Plus','primary'):'')+'</div>'+
  (!list.length&&!archived?'<section class="start"><div class="mark">'+ico('FolderPen',32)+'</div><h2>'+tr('Create your first project')+'</h2>'+field('first',tr('Project name'))+'<div class="row">'+btn('create',tr('Create project'),'ArrowRight','primary').replace('<button','<button data-submit')+btn('demo',tr('Open sample project'),'BookOpen')+'</div></section>':
  list.map(p=>'<div class="projectRow"><button data-a="open:'+p.id+'">'+ico('Folder',22)+'<span><b>'+esc(p.name)+'</b><small>'+quantity(p.docs.length,'draft')+' · '+quantity(p.items.length,'source')+' · '+when(p.updated)+'</small></span></button>'+icon('rename:'+p.id,'Pencil',tr('Rename project'))+icon('archive:'+p.id,archived?'ArchiveRestore':'Archive',archived?tr('Restore project'):tr('Archive project'))+'</div>').join('')||'<p>'+tr('No archived projects')+'</p>')+'</div>'
  if($('#first'))$('#first').placeholder=tr('Community reading room study')
+ if(!archived)personalHome()
 }
 function newProject(existing){
  show(existing?tr('Rename project'):tr('New project'),'<section>'+field('projectName',tr('Project name'),existing?.name||'')+'</section><footer>'+btn(existing?'create:'+existing.id:'create',existing?tr('Save name'):tr('Create project'),'Check','primary').replace('<button','<button data-submit')+'</footer>')
@@ -161,7 +198,7 @@ function createProject(name,example=false){
  if(!name.trim())throw Error(tr('Enter a project name.'))
  if(state.projects.some(p=>p.name===name.trim()))throw Error(tr('A project with this name already exists. Choose another name.'))
  const p={id:uid(),name:name.trim(),items:[],docs:[fresh()],updated:Date.now(),favorites:[],templates:[]}
- if(example)demo(p)
+ if(example){demo(p);const entries=demoRecords();state.entries.unshift(...entries);p.pins=entries.map(e=>e.id);p.docs.push(sampleCitations(entries[0],p.docs[0]))}
  state.projects.unshift(p);enter(p);changed(false);$('#title').focus()
 }
 function fit(){
@@ -188,6 +225,7 @@ Object.assign(actions,{
  retry:flush,root:()=>call('root'),theme:()=>{document.documentElement.dataset.theme=state.theme=state.theme==='dark'?'light':'dark';changed(false)},
  menu(){
   if(document.body.classList.contains('zen'))return actions.focus()
+  if(!$('#reader').hidden&&innerWidth<=1300){hideDock();return}
   if(innerWidth>1000){document.body.classList.toggle('collapsed');fit();return}
   show(tr('Project navigation'),'<section class="mobileNav">'+$('#side nav').innerHTML+'</section>')
   $('#modal section').addEventListener('click',e=>{if(e.target.closest('button'))closeDlg()})
@@ -219,8 +257,9 @@ Object.assign(actions,{
  },
  version(){checkpoint('Manual');changed(false);return flush().then(ok=>{if(ok){if(modal.open)actions.history();say(tr('Version saved'))}})},
  history(){show(tr('Version history'),'<section><p>'+tr('The last 12 versions are kept. Restoring a version creates a separate draft.')+'</p>'+btn('version',tr('Save current version'),'Save')+paper.versions.map((v,i)=>btn('restore:'+i,tr(versionLabel(v.label))+' · '+when(v.time)+' · '+quantity(plain(v.ops).length,'character'),'History','wide')).join('')+'</section>')},
- restore(i){const v=paper.versions[i];addDoc({...fresh(),...v,id:uid(),title:(v.title||tr('Untitled'))+tr(' (restored)'),updated:Date.now()})},
+ restore:chooseVersion,
  focus(){
+  hideDock(false)
   const z=document.body.classList.toggle('zen'),b=$('[data-a=focus]')
   b.title=z?tr('Exit focus mode'):tr('Focus mode');b.setAttribute('aria-label',b.title);b.innerHTML=ico(z?'Minimize2':'Maximize2')
   fit();returnToText()
@@ -228,8 +267,8 @@ Object.assign(actions,{
  fmt:format13,jump(i){place(+i);editor.getLine(+i)[0].domNode.scrollIntoView({block:'center'})}
 })
 function start(raw){
- const obj=raw?JSON.parse(raw):{schema:'confield14',projects:[],active:'',theme:'light'}
- if(obj.schema!=='confield14'||!Array.isArray(obj.projects))throw Error(tr('Incompatible workspace format'))
+ const obj=raw?JSON.parse(raw):{schema:'confield15',projects:[],entries:[],active:'',theme:'light'}
+ if(obj.schema!=='confield15'||!Array.isArray(obj.projects))throw Error(tr('Incompatible workspace format'))
  state=obj;document.documentElement.dataset.theme=state.theme
  enter(state.projects.find(p=>p.id===state.active&&!p.archived))
 }

@@ -1,46 +1,46 @@
-# ConField
+# ConField · 闻见
 
-[Download for Apple silicon](https://github.com/sashimis/ConField/releases/download/v1.4.0-beta.3/ConField-v1.4.0-beta.3-macOS-arm64.zip) · [Release notes and checksums](https://github.com/sashimis/ConField/releases/tag/v1.4.0-beta.3) · [English guide](docs/guide.md) · [简体中文手册](docs/guide.zh-Hans.md) · [Report a problem or suggest a feature](https://github.com/sashimis/ConField/issues/new/choose)
+[Download for Apple silicon](https://github.com/sashimis/ConField/releases/download/v1.5.4-beta.1/ConField-v1.5.4-beta.1-macOS-arm64.zip) · [Release notes and checksums](https://github.com/sashimis/ConField/releases/tag/v1.5.4-beta.1) · [English guide](docs/guide.md) · [简体中文手册](docs/guide.zh-Hans.md) · [Report a problem or suggest a feature](https://github.com/sashimis/ConField/issues/new/choose)
 
-ConField is a local-first research workspace for the humanities and social sciences. Write a draft alongside field notes, recordings, documents and tables. Select a citation to revisit a particular line in an interview, a time range in a recording or a cell in a spreadsheet.
+ConField is a local workspace for reading, fieldwork and academic writing. Start with a paper, a reading note or a blank draft. You do not have to create a project or sign in.
 
-The name combines **Con** from Confucius with **Field** from fieldwork.
+**v1.5.4-beta.1 is a public test build.** It uses a new workspace. It does not automatically import, update or delete your 1.4 projects. Keep your existing app and back up the old workspace before switching. [Previous release](https://github.com/sashimis/ConField/releases/tag/v1.4.0-beta.3)
 
-![The ConField editor with a fictional reading room study and two linked sources](docs/workspace.png)
+![ConField editor with a fictional field study](docs/workspace.png)
 
-## Switch languages / 切换语言
+## Start with a paper
 
-Use the language menu next to the sidebar button to switch between **English** and **简体中文**. ConField remembers your choice on this Mac. Switching changes the interface and built-in prompts, not the text of an existing project.
+1. Unzip the download and open **ConField.app** on an Apple silicon Mac. Choose **English** or **简体中文** in the language menu.
+2. Drag a PDF and an optional BibTeX, RIS or CSL-JSON file into the window. Check the destination and edition. Choose **Attach to an entry** to pair a PDF with a selected record instead of creating a second record.
+3. Choose **Read** on your desk. Save a note at the page you are reading. A printed page number is separate from the physical position in the PDF.
+4. Choose **Insert into draft** on a saved note. Create an independent draft or append to an existing draft. Use **References** to check the bibliography before exporting to Word or Markdown.
 
-点击左上角的语言菜单，选择 **简体中文** 或 **English**。文稿、笔记和材料名称保持原样。首次打开默认使用英文。
+To explore without your own files, choose **Open sample project**. The fictional reading room study connects a field note to a spreadsheet cell. Project sources stay in footnotes; cited publications form the bibliography.
 
-## Try the sample project
+![A spreadsheet and a saved source marker](docs/field-notes.png)
 
-1. Download the file ending in `macOS-arm64.zip`, unzip it and open **ConField**. The GitHub source archives do not contain the app.
-2. Choose **Open sample project**. In *Empty seats at noon*, select **M001** to read the observation at 12:35. Select **M002** to see the corresponding count in cell B3.
-3. Return to **All projects** to start your own study. Import copies of your sources. Give a recording, photograph and note the same session ID to find them together later.
-4. Place the cursor after a claim, choose **Insert citation**, and select a location in a source. Export the draft as a Word document with footnotes or as Markdown.
+## 使用简体中文
 
-![A spreadsheet with a marker on cell B3 of the second sheet](docs/field-notes.png)
+在左上角选择 **简体中文**。可以先读文献、保存页笔记，再写入独立文稿，不必先建项目。拖入 PDF 和题录文件时，请核对版次和附件去向。**新版工作区与 1.4 分开，不自动迁移旧资料。** 试用前请备份，建议从虚构示例开始。[简体中文手册](docs/guide.zh-Hans.md)
 
 ## Before you start
 
-- **Public beta:** Apple silicon Macs only. The deployment target is macOS 13, but not every OS version has been tested. This build is ad hoc signed, not notarized by Apple. macOS may block it from opening.
-- **Local storage:** No account, AI service, network connection or separate database is required to run the app. ConField saves projects in `~/Library/Application Support/ConField/Independent-14/`. It does not add its own encryption. Keep a separate backup.
-- **Research boundaries:** The tools provide templates and reference checks, not transcription or an assessment of whether a source supports a claim. DOCX import extracts paragraph text. Citation IDs are project references, not formatted bibliographic entries.
-- **Feedback:** Use fictional examples. Do not post real interviews, unpublished drafts, workspace files or personal details in public issues. See [Contributing](CONTRIBUTING.md).
+- **System:** Apple silicon, macOS 13 deployment target. Not every macOS version has been tested. The app is ad hoc signed and not notarized by Apple. macOS may block it. Source archives are not installers.
+- **Data:** No external database, model or online account is required. The app uses `~/Library/Application Support/ConField/Beta-15/`. Quit before backing up the entire folder. There is no additional application-level encryption.
+- **Limits:** Scans need an existing text layer for text search. There is no OCR, transcription, automatic citation verification or live connection to a reference manager. Check sources, editions, page numbers and style requirements yourself.
+- **Feedback:** Use fictional examples only. Do not post interviews, student data, private paths or unpublished drafts. See [Contributing](CONTRIBUTING.md).
 
 ## Build from source
 
-Use an Apple silicon Mac with Xcode Command Line Tools that support a macOS 13 deployment target, Node.js 22 or later, and npm. Installing packages for the first time requires internet access. From the repository root:
+Use Apple silicon, Xcode Command Line Tools with a macOS 13 deployment target, Node.js 22 or later and npm. The initial dependency install requires internet access.
 
 ```sh
 npm ci --ignore-scripts
 npm run build
 ```
 
-The ad hoc signed app is written to `build/ConField.app`. To run the tests, install FFmpeg and Google Chrome, then run `npm test`. Set `FFMPEG` and `CHROME` if the executables are not in their default locations. Tests use synthetic files, a separate native app and an offline browser. Test data stays in `build/qa/`.
+Open `build/ConField.app`. To run `npm test`, install Chrome and FFmpeg with an H.264 encoder. You can set `CHROME` and `FFMPEG` to the relevant executable paths. Tests use synthetic files, a separate QA app and an offline browser. Test data stays in `build/qa/`.
 
 ## License
 
-ConField's original code is licensed under [Apache-2.0](LICENSE). Third-party components retain their own licenses. See [Third-party software](THIRD_PARTY.md), [NOTICE](NOTICE) and the [changelog](CHANGELOG.md).
+Original ConField code is licensed under [Apache-2.0](LICENSE). Bundled software, citation styles and locales retain their own licenses. See [third-party terms and source information](THIRD_PARTY.md), [NOTICE](NOTICE) and the [changelog](CHANGELOG.md).

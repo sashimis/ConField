@@ -1,0 +1,41 @@
+#dragCue{position:fixed;inset:10px;z-index:50;display:grid;place-items:center;background:var(--paper);background:color-mix(in srgb,var(--paper) 92%,transparent);color:var(--pine);border:3px dashed currentColor;border-radius:8px;pointer-events:none}
+dialog #dragCue{inset:0}
+#dragCue.busy{color:var(--warn)}
+#dragCue div{display:grid;gap:12px;justify-items:center;max-width:90%;text-align:center}
+#dragCue strong{font-size:1.25rem}
+#dragCue span{font-size:.92rem;color:var(--ink)}
+.pickFiles{color:var(--pine);border:1px dashed var(--edge)}
+#batchBody{gap:12px;padding-top:16px}
+#batchBody label{font-size:.875rem;color:var(--muted)}
+#batchProject{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+#batchProject label{min-width:165px;flex:1}
+#batchProject select,.pdfChoice select{width:100%;margin-top:5px}
+.dropExplain,#batchHint,#batchCount{font-size:.845rem;line-height:1.6}
+#batchRows{border-block-start:1px solid var(--line)}
+.dropRow,.dropBib{padding:12px 2px;border-bottom:1px solid var(--line)}
+.dropRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,35%);align-items:center;gap:8px 15px}
+.dropFile,.dropName,.dropEntries label{display:flex;align-items:center;gap:11px;min-width:0}
+.dropName{color:var(--ink);overflow-wrap:anywhere;font-size:.94rem}
+.dropName svg{color:var(--pine)}
+.dropName small,.dropEntries small{display:block}
+.dropFile{cursor:pointer}
+.dropFile input:not(:checked)+.dropName{color:var(--muted)}
+.dropRow .fixedRoute,.dropRoute{font-size:.86rem}
+.dropRow .fixedRoute{color:var(--muted)}
+.dropRow.bad small:last-child{color:var(--warn)}
+.pdfChoice{grid-column:1/-1;margin-inline-start:28px}
+.dropEntries{max-height:225px;overflow:auto;overscroll-behavior:contain}
+.dropEntries label{padding:10px;cursor:pointer}
+.dropEntries span{color:var(--ink)}
+.dropBib summary{overflow-wrap:anywhere;line-height:1.6}
+.batchDialog #warning{position:sticky;top:58px;z-index:3}
+#batchFoot{font-variant-numeric:tabular-nums}
+#batchFoot span{overflow-wrap:anywhere}
+@media(max-width:660px){
+ .dropRow{grid-template-columns:minmax(0,1fr)}
+ #batchCount{flex-basis:100%}
+ #batchFoot button{font-size:1rem}
+ #batchProject{display:grid;grid-template-columns:minmax(0,1fr)}
+ .batchDialog #warning{top:0}
+}
+@media(max-width:480px){.batchDialog footer{position:sticky}}

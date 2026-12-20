@@ -5,7 +5,7 @@
   "Cited sources": "引文出处",
   "Save failed": "保存失败",
   "Saving…": "正在保存",
-  "Autosaved": "已自动保存",
+  "Autosaved": "文稿已保存",
   "Automatic": "定时保存",
   "Changes not saved. Check permissions and disk space, then retry or export this draft.": "修改尚未保存。请检查磁盘空间和权限，重试保存或导出当前稿。",
   "All projects": "全部项目",
@@ -26,6 +26,7 @@
   "Research tools": "研究工具",
   "Version history": "历史版本",
   "Save version": "保存版本",
+  "Save": "保存",
   "Export": "导出",
   "Switch theme": "切换主题",
   "Check citations": "检查引文",
@@ -326,5 +327,12 @@
   "Screenshot failed": "截图失败",
   "No media": "无媒体",
   "Check file permissions and available disk space, then try again.": "请检查工作区读写权限和磁盘空间后重试。",
-  "Unknown action. Reopen the workspace.": "未知操作，请重新打开工作台。"
+  "Unknown action. Reopen the workspace.": "未知操作，请重新打开工作台。",
+  "Drag & Drop": "拖拽导入",
+  "File unavailable. Select the files again.": "文件不可用，请重新选择。",
+  "Reliability preview": "可靠性预览",
+  "Integrity": "引文与笔记保护",
+  "Library": "个人研读与写作",
+  "Reading & writing": "研读与写作",
+  "Select a PDF.": "请选择 PDF。"
 }

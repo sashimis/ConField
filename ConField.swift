@@ -62,10 +62,11 @@ func preview(_ url:URL,_ p:Int)throws->[String:Any]{
     guard let kind=kinds[ext],let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize else{throw Issue("Copy not found. Import the original again.")}
     if kind=="pdf" || kind=="image" {
         let image:NSImage
-        var total=1
+        var total=1,layer=""
         if kind=="pdf"{
             guard let pdf=PDFDocument(url:url),!pdf.isLocked,let page=pdf.page(at:p-1) else{throw Issue("Check the PDF page count and password settings.")}
             total=pdf.pageCount
+            layer=String((page.string ?? "").prefix(150000))
             image=page.thumbnail(of:NSSize(width:1550,height:2100),for:.cropBox)
         }else{
             guard let source=CGImageSourceCreateWithURL(url as CFURL,nil),
@@ -73,7 +74,7 @@ func preview(_ url:URL,_ p:Int)throws->[String:Any]{
             image=NSImage(cgImage:cg,size:.zero)
         }
         guard let data=image.tiffRepresentation,let jpg=NSBitmapImageRep(data:data)?.representation(using:.jpeg,properties:[.compressionFactor:0.9]) else{throw Issue("Cannot render this page. Open the copy in Finder.")}
-        return ["data":jpg.base64EncodedString(),"total":total]
+        return ["data":jpg.base64EncodedString(),"total":total,"text":layer]
     }
     guard size<=24*1024*1024 else{throw Issue("The file exceeds the 24 MiB preview limit. Open it in Finder or split it before importing.")}
     return ["data":try Data(contentsOf:url).base64EncodedString()]
@@ -82,7 +83,12 @@ func preview(_ url:URL,_ p:Int)throws->[String:Any]{
 @main @MainActor
 final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMessageHandlerWithReply,WKNavigationDelegate {
     var win:NSWindow!
-    var web:WKWebView!
+    var web:FileDropView!
+    var batch:ImportBatch?
+    #if VERIFY
+    var rejectBatchForTest=false
+    #endif
+    func applicationWillTerminate(_ notification:Notification){batch?.discard()}
     var movie:NSPanel?
     let player=AVPlayerView()
     var root:URL!
@@ -102,7 +108,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
     let qa=Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("qa")
     let io=DispatchQueue(label:"local.confield.materials")
     var previewFile:URL {Bundle.main.url(forResource:"desk",withExtension:"html")!}
-    var state:URL {root.appendingPathComponent("workspace.json")}
+    var store:LibraryStore!
     var lastBackup=Date.distantPast
     static func main(){
         let app=NSApplication.shared,delegate=ConField()
@@ -120,31 +126,35 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
 #endif
         do{
             if phase.isEmpty{
-                root=try folder(fm.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true).appendingPathComponent("ConField/Independent-14"))
+                root=try folder(fm.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true).appendingPathComponent("ConField/Beta-15"))
             }else{
                 root=try folder(qa.appendingPathComponent("TestUser"))
-                DispatchQueue.main.asyncAfter(deadline:.now()+50){exit(7)}
+                DispatchQueue.main.asyncAfter(deadline:.now()+95){exit(7)}
             }
             root=root.resolvingSymlinksInPath()
-            if (try? String(contentsOf:languageFile,encoding:.utf8))=="zh-Hans"{language="zh-Hans"}
+            if let preferred=try? String(contentsOf:languageFile,encoding:.utf8){language=preferred}
+            else if phase.isEmpty && Locale.preferredLanguages.first?.hasPrefix("zh")==true {language="zh-Hans"}
             lockFD=open(root.appendingPathComponent("active.lock").path,O_RDWR|O_CREAT,0o600)
             guard lockFD>=0,flock(lockFD,LOCK_EX|LOCK_NB)==0 else{throw Issue(tr("Workspace unavailable. Close other ConField windows and check folder permissions."))}
+            store=try LibraryStore(root)
         }catch{if !phase.isEmpty{print(error);exit(2)};NSAlert(error:error).runModal();exit(1)}
         let config=WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.addScriptMessageHandler(self,contentWorld:.page,name:"desk")
-        web=WKWebView(frame:.zero,configuration:config)
+        web=FileDropView(frame:.zero,configuration:config)
+        web.receive={ [weak self] urls in self?.receiveFiles(urls) ?? false }
         web.navigationDelegate=self
         let size=NSScreen.main?.visibleFrame.size ?? NSSize(width:1366,height:820)
         win=NSWindow(contentRect:NSRect(x:0,y:0,width:min(size.width-40,1400),height:min(size.height-90,880)),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
         win.isReleasedWhenClosed=false;win.minSize=NSSize(width:720,height:510)
         win.contentView=web;win.delegate=self;win.center()
+        web.registerFiles()
         updateLanguage()
         if phase.isEmpty{win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
         web.loadFileURL(previewFile,allowingReadAccessTo:previewFile)
     }
     func updateLanguage(){
-        win.title="ConField  ·  "+tr("Research Workspace")+"    V1.4"
+        win.title="ConField  ·  "+tr("Research Workspace")+"    v1.5.4-beta.1 · \(tr("Library"))"
         let bar=NSMenu()
         func menu(_ name:String,_ entries:[(String,String,String)]){
             let item=bar.addItem(withTitle:tr(name),action:nil,keyEquivalent:"")
@@ -155,7 +165,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
             }
         }
         menu("ConField",[("About ConField","orderFrontStandardAboutPanel:",""),("Hide ConField","hide:","h"),("Quit ConField","terminate:","q")])
-        menu("File",[("New Project","action:","N"),("New Draft","action:","n"),("Import Sources","action:","i"),("Save Version","action:","s"),("Export","action:","e"),("Close","performClose:","w")])
+        menu("File",[("New Project","action:","N"),("New Draft","action:","n"),("Import Sources","action:","i"),("Save","action:","s"),("Export","action:","e"),("Close","performClose:","w")])
         menu("Edit",[("Undo","undo:","z"),("Redo","redo:","Z"),("Cut","cut:","x"),("Copy","copy:","c"),("Paste","paste:","v"),("Select All","selectAll:","a")])
         menu("View",[("Zoom In","action:","="),("Zoom Out","action:","-"),("Actual Size","action:","0")])
         NSApp.mainMenu=bar
@@ -187,6 +197,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
     }
     func webViewWebContentProcessDidTerminate(_ webView:WKWebView){
         ready=false
+        batch?.discard();batch=nil
         webView.reload()
     }
     func webView(_ view:WKWebView,decidePolicyFor a:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
@@ -230,47 +241,69 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
     }
     func workspaceSave(_ raw:String)throws{
         let data=Data(raw.utf8)
-        guard data.count<48_000_000,let obj=try JSONSerialization.jsonObject(with:data) as? [String:Any],obj["schema"] as? String=="confield14",obj["projects"] is [Any] else{throw Issue("Save failed. Export your draft, then shorten long notes and try again.")}
+        guard data.count<48_000_000,let obj=try JSONSerialization.jsonObject(with:data) as? [String:Any],obj["schema"] as? String=="confield15",obj["projects"] is [Any] else{throw Issue("Save failed. Export your draft, then shorten long notes and try again.")}
         let backup=root.appendingPathComponent("previous.json")
-        if fm.fileExists(atPath:state.path),Date().timeIntervalSince(lastBackup)>120{
-            let old=try Data(contentsOf:state)
+        if Date().timeIntervalSince(lastBackup)>120{
+            let old=Data(try store.load().utf8)
             if (try? JSONSerialization.jsonObject(with:old)) != nil{try old.write(to:backup,options:.atomic)}
             lastBackup=Date()
         }
-        try data.write(to:state,options:.atomic)
+        try store.save(raw)
         dirty=false
+    }
+    func sourceDirectory(_ id:String)throws->URL{
+        guard UUID(uuidString:id) != nil else{throw Issue("Select a project first.")}
+        let legacy=root.appendingPathComponent("\u{6750}\u{6599}/"+id)
+        let dir=fm.fileExists(atPath:legacy.path) ? legacy : root.appendingPathComponent("Sources/"+id)
+        guard dir.standardizedFileURL.path==dir.resolvingSymlinksInPath().path else{throw Issue("Source link changed. Import the file again.")}
+        return try folder(dir)
     }
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage,replyHandler reply:@escaping(Any?,String?)->Void){
         guard message.frameInfo.isMainFrame,let data=message.body as? [String:Any],let op=data["op"] as? String else{reply(nil,self.tr("Please reopen ConField."));return}
         func ok(_ v:Any){reply(v,nil)}
         do{
             let project=data["project"] as? String ?? ""
-            func base()throws->URL{
-                guard UUID(uuidString:project) != nil else{throw Issue("Select a project first.")}
-                // Keep existing projects on their original storage path without renaming files.
-                let legacy=root.appendingPathComponent("\u{6750}\u{6599}/"+project)
-                let dir=fm.fileExists(atPath:legacy.path) ? legacy : root.appendingPathComponent("Sources/"+project)
-                return try folder(dir).resolvingSymlinksInPath()
-            }
+            func base()throws->URL{try sourceDirectory(project)}
             func file()throws->URL{try asset(data["id"] as? String ?? "",base())}
             switch op{
             #if VERIFY
+            case "probeFiles" where !phase.isEmpty:
+                let inputs=qa.appendingPathComponent("Samples")
+                let names=data["names"] as? [String] ?? []
+                let fixtures=try fm.contentsOfDirectory(at:inputs,includingPropertiesForKeys:nil)+[qa.appendingPathComponent("test.bib"),qa.appendingPathComponent("practice.json"),qa.appendingPathComponent("课程 阅读.pdf"),qa.appendingPathComponent("empty.txt"),qa.appendingPathComponent("broken.json"),qa.appendingPathComponent("test.ris"),qa.appendingPathComponent("unsupported.xyz"),inputs]
+                let urls=names.compactMap{name in fixtures.first{$0.lastPathComponent==name}}
+                ok(DropProbe().run(urls,web))
+            case "probeReject" where !phase.isEmpty:
+                rejectBatchForTest=true;ok(true)
+            case "probeHover" where !phase.isEmpty:
+                web.showDrop(data["visible"] as? Bool == true);ok(true)
+            case "probeCount" where !phase.isEmpty:
+                ok(batch != nil)
             case "menuTest":ok(NSApp.mainMenu?.items[1].submenu?.title ?? "")
             #endif
+            case "projectPDF":
+                let source=try file()
+                guard source.pathExtension=="pdf",fm.fileExists(atPath:source.path),
+                      let title=data["name"] as? String,let digest=data["digest"] as? String else{throw Issue("Select a PDF.")}
+                io.async{
+                    let valid=(try? transfer(source))==digest
+                    DispatchQueue.main.async{
+                        if valid {ok(self.receiveFiles([source],localPDFName:title))}
+                        else{reply(nil,self.tr("Source link changed. Import the file again."))}
+                    }
+                }
+            case "chooseFiles":chooseFiles();ok(true)
+            case "batchRead","batchCancel","batchCopy","batchCommit":try batchMessage(data,op,reply:reply)
             case "language":
                 if let lang=data["locale"] as? String,["en","zh-Hans"].contains(lang){
                     try Data(lang.utf8).write(to:languageFile,options:.atomic)
                     language=lang;updateLanguage()
                 }
                 ok(language)
-            case "load":
-                if !fm.fileExists(atPath:state.path){ok("");return}
-                ok(try String(contentsOf:state,encoding:.utf8))
+            case "load":ok(try store.load())
             case "backup":
                 let prior=try String(contentsOf:root.appendingPathComponent("previous.json"),encoding:.utf8)
-                if fm.fileExists(atPath:state.path){
-                    try fm.copyItem(at:state,to:root.appendingPathComponent("recovery-"+UUID().uuidString+".json"))
-                }
+
                 lastBackup=Date()
                 ok(prior)
             case "ready":ready=true;ok(true)
@@ -281,7 +314,47 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 let u=try file()
                 guard phase.isEmpty,fm.fileExists(atPath:u.path) else{throw Issue("Copy not found. Import the original again.")}
                 NSWorkspace.shared.activateFileViewerSelecting([u]);ok(true)
-            case "import":
+            case "findEntries":
+                let q=String((data["q"] as? String ?? "").prefix(160))
+                ok(try store.search(q))
+            case "entryVersions":ok(try store.versions(data["id"] as? String ?? ""))
+            case "indexPdf":
+                let u=try file()
+                guard u.pathExtension=="pdf",let digest=data["digest"] as? String else{throw Issue("Select a PDF.")}
+                io.async{
+                    guard (try? transfer(u))==digest,let pdf=PDFDocument(url:u),!pdf.isLocked else{
+                        DispatchQueue.main.async{reply(nil,"Cannot read PDF. Check the file or password.")};return
+                    }
+                    var pages=[String](),length=0
+                    for i in 0..<min(pdf.pageCount,1500) {
+                        let t=autoreleasepool{pdf.page(at:i)?.string ?? ""}
+                        length+=t.utf8.count
+                        if length>32_000_000{break}
+                        pages.append(t.replacingOccurrences(of:"\u{0}",with:""))
+                    }
+                    let result=pages,total=pdf.pageCount
+                    DispatchQueue.main.async{
+                        do{
+                            try self.store.index(result,u.lastPathComponent,project)
+                            reply(["total":total,"indexed":result.count,"text":result.filter{!$0.isEmpty}.count],nil)
+                        }catch{reply(nil,"Index failed. Try again.")}
+                    }
+                }
+            case "readBibliography":
+                func readReferences(_ u:URL) {
+                    guard ["json","bib","ris"].contains(u.pathExtension.lowercased()),
+                          let n=try? u.resourceValues(forKeys:[.fileSizeKey]).fileSize,n<=8_000_000,
+                          let text=try? String(contentsOf:u,encoding:.utf8) else{
+                        reply(nil,self.tr("Choose a UTF-8 bibliography under 8 MB."));return
+                    }
+                    ok(["text":text,"ext":u.pathExtension.lowercased()])
+                }
+                if !phase.isEmpty{readReferences(qa.appendingPathComponent("test.bib"));return}
+                let panel=NSOpenPanel()
+                panel.title=tr("Import references")
+                panel.allowedContentTypes=["json","bib","ris"].compactMap{UTType(filenameExtension:$0)}
+                panel.beginSheetModal(for:win){value in if value == .OK,let u=panel.url{readReferences(u)}else{ok(false)}}
+            case "import","attachPdf":
                 let dir=try base()
                 let copyError=tr(": Copy failed. Check the format, permissions and available disk space.")
                 func copy(_ urls:[URL]){
@@ -292,11 +365,11 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 }
                 if !phase.isEmpty{
                     let dir=qa.appendingPathComponent("Samples")
-                    copy(try fm.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil).sorted{$0.path<$1.path});return
+                    copy(try fm.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil).filter{op=="import" || $0.pathExtension=="pdf"}.sorted{$0.path<$1.path});return
                 }
                 let panel=NSOpenPanel()
-                panel.title=self.tr("Import Sources");panel.allowsMultipleSelection=true
-                panel.allowedContentTypes=kinds.keys.compactMap{UTType(filenameExtension:$0)}
+                panel.title=self.tr(op=="import" ? "Import Sources":"Attach PDF");panel.allowsMultipleSelection=op=="import"
+                panel.allowedContentTypes=op=="attachPdf" ? [.pdf] : kinds.keys.compactMap{UTType(filenameExtension:$0)}
                 panel.beginSheetModal(for:win){value in if value == .OK{copy(panel.urls)}else{ok([])}}
             case "verify":
                 guard let files=data["files"] as? [[String:String]] else{throw Issue("Invalid source list. Select the files again.")}
@@ -320,9 +393,9 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 launchMedia(u,data["time"] as? Double ?? 0);ok(true)
             case "stop":movie?.close();player.player=nil;ok(true)
             case "export":
-                guard let ext=data["ext"] as? String,["docx","md","txt"].contains(ext),let bytes=Data(base64Encoded:data["body"] as? String ?? ""),!bytes.isEmpty else{throw Issue("Shorten the draft and try again.")}
+                guard let ext=data["ext"] as? String,["docx","md","txt","json","bib","ris"].contains(ext),let bytes=Data(base64Encoded:data["body"] as? String ?? ""),!bytes.isEmpty else{throw Issue("Shorten the draft and try again.")}
                 let format=DateFormatter();format.dateFormat="yyyyMMdd";format.timeZone=TimeZone(identifier:"Asia/Shanghai")
-                let name=format.string(from:Date())+"-"+String((data["title"] as? String ?? tr("Draft")).filter{!"/:\n\r".contains($0)}.prefix(44))+"_V1.4."+ext
+                let name=format.string(from:Date())+"-"+String((data["title"] as? String ?? tr("Draft")).filter{!"/:\n\r".contains($0)}.prefix(44))+"_V1.5.4."+ext
                 if !phase.isEmpty{try bytes.write(to:qa.appendingPathComponent(name),options:.atomic);ok(true);return}
                 let panel=NSSavePanel();panel.nameFieldStringValue=name;panel.allowedContentTypes=[UTType(filenameExtension:ext) ?? .data]
                 panel.beginSheetModal(for:win){v in
@@ -330,8 +403,9 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                     do{try bytes.write(to:url,options:.atomic);ok(true)}catch{reply(nil,self.tr("Export failed. Choose a writable folder."))}
                 }
             case "snapshot" where !phase.isEmpty:
-                guard let name=data["name"] as? String,["start","write","source","tools","small","library","chinese","bilingual"].contains(name) else{throw Issue("Invalid screenshot name")}
-                win.setContentSize(NSSize(width:data["width"] as? Int ?? 1340,height:800))
+                guard let name=data["name"] as? String,["start","write","source","tools","small","library","catalog","cite","bib","kb","edit","zhlib","pdf","narrowlib","search","mixed","examplebib","chinese","bilingual","drop","result","review","dropSmall","reviewEN","protected","audit","tools151","notes","exports","reading","picker","compact","dense","readSmall","desk152","form152","notes152","linkPDF","edition153","versions153","zoom153","quote153","filter153","page153","draft153","short153","independent154","destination154","results154","repeat154","link154","write154","home154"].contains(name) else{throw Issue("Invalid screenshot name")}
+                web.pageZoom=max(0.8,min(2,data["zoom"] as? Double ?? 1))
+                win.setContentSize(NSSize(width:data["width"] as? Int ?? 1340,height:data["height"] as? Int ?? 800))
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.35){
                     let cfg=WKSnapshotConfiguration();cfg.snapshotWidth=NSNumber(value:self.web.frame.width/2)
                     self.web.takeSnapshot(with:cfg){image,_ in

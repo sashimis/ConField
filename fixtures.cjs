@@ -4,6 +4,10 @@ const docx=require('docx'),{PDFDocument}=require('pdf-lib')
 const XLSX=require('./vendor/xlsx.full.min.js')
 const dir=at('Samples')
 fs.mkdirSync(dir,{recursive:true})
+fs.writeFileSync(at('test.bib'),'@book{demo,author={Example, Jo},title={A Fictional Archive},year={2025},publisher={Example Press}}')
+fs.writeFileSync(at('practice.json'),JSON.stringify([{type:'book',title:'Synthetic Drop Example',author:[{literal:'Sample Lab'}]}]))
+fs.writeFileSync(at('test.ris'),'TY  - JOUR\nTI  - Synthetic RIS Drop\nPY  - 2024\nER  - \n')
+fs.writeFileSync(at('unsupported.xyz'),'test')
 const out=n=>dir+'/'+n
 const ff=process.env.FFMPEG || 'ffmpeg'
 function fixture(filter,file,...args){
@@ -11,8 +15,13 @@ function fixture(filter,file,...args){
 }
 ;(async()=>{
  const pdf=await PDFDocument.create()
- for(let i=1;i<=3;i++)pdf.addPage([400,500]).drawText('Fieldwork / TEST    '+i,{x:40,y:400})
+ for(let i=1;i<=3;i++)pdf.addPage([400,500]).drawText('Fieldwork / TEST15    '+i,{x:40,y:400})
  fs.writeFileSync(out('Reference.pdf'),await pdf.save())
+ const extra=await PDFDocument.create()
+ extra.addPage([400,500]).drawText('Reading class / sample',{x:30,y:300})
+ fs.writeFileSync(at('课程 阅读.pdf'),await extra.save())
+ fs.writeFileSync(at('empty.txt'),'')
+ fs.writeFileSync(at('broken.json'),'{')
  const d=new docx.Document({sections:[{children:['Observation notes','Second paragraph: fictional interview.','Third paragraph.'].map(text=>new docx.Paragraph({text}))}]})
  fs.writeFileSync(out('Interview.docx'),await docx.Packer.toBuffer(d))
  const book=XLSX.utils.book_new()
@@ -21,6 +30,9 @@ function fixture(filter,file,...args){
  fs.writeFileSync(out('Notes.md'),'Field record\nSecond observation\nThird line.')
  fs.writeFileSync(out('Times.csv'),'Period,Times,Note\nMorning,0,"Embedded,comma"\nNoon,,"Two lines\nNote"')
  fixture('sine=frequency=440:duration=5','Audio.wav')
- fixture('testsrc2=size=320x240:rate=12:duration=5','Video.mp4','-c:v','libx264','-pix_fmt','yuv420p')
+ const encoders=run(ff,['-hide_banner','-encoders'],{encoding:'utf8'})
+ const h264=['libx264','h264_videotoolbox','libopenh264'].find(id=>encoders.includes(' '+id+' '))
+ if(!h264)throw Error('The test fixtures need an FFmpeg build with an H.264 encoder.')
+ fixture('testsrc2=size=320x240:rate=12:duration=5','Video.mp4','-c:v',h264,'-pix_fmt','yuv420p')
  fixture('color=c=teal:size=240x160','Photo.png','-frames:v','1')
 })()

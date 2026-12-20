@@ -21,25 +21,29 @@ function task(id){
  const t={...current,steps:current.steps.map(v=>v.replaceAll('{\u95ee\u9898}','{question}').replaceAll('{\u6750\u6599}','{sources}'))}
  const selection=editor.getText(caret.index,caret.length).trim()
  const needs=!!['matrix','trace'].includes(t.engine)||t.steps.join('').includes('{sources}')
- const selected=new Set(used().map(i=>i.id))
+ const selected=new Set(refList().map(r=>r.entry?.id||r.item?.id))
+ const order=new Map([...selected].map((id,i)=>[id,i]))
+ const options=[...project.items.map(i=>({id:i.id,name:i.code+' · '+i.name,line:i.code+' · '+tr(types[i.kind][0]),code:i.code})),
+  ...state.entries.filter(e=>e.csl&&(!e.archived||selected.has(e.id))).map(e=>({id:e.id,name:e.title+' · '+recordLabel(e),line:e.title+' · '+recordLabel(e),code:e.title}))]
+  .sort((a,b)=>(order.get(a.id)??(isPinned(a)?1e6:2e6))-(order.get(b.id)??(isPinned(b)?1e6:2e6)))
  const issue=refList().some(r=>!r.valid)
  if(id==='check'){
-  show(tr('Check citations'),'<section><p>'+quantity(refList().length,'citation')+tr(' across ')+quantity(used().length,'source')+(isChinese()?'。':'. ')+(issue?tr('Remove broken citations and insert them again.'):tr('This checks links within the project, not whether the sources support the argument.'))+'</p>'+refList().map((r,i)=>btn('ref:'+i,r.label,'Quote','wide')).join('')+'</section>')
+  show(tr('Check citations'),'<section><p>'+quantity(refList().length,'citation')+tr(' across ')+quantity(new Set(refList().map(r=>r.item?.id||r.entry?.id).filter(Boolean)).size,'source')+(isChinese()?'。':'. ')+(issue?tr('Remove broken citations and insert them again.'):tr('This checks links within the project, not whether the sources support the argument.'))+'</p>'+reviewWarnings()+refList().map((r,i)=>btn('ref:'+i,r.label,'Quote','wide')).join('')+'</section>')
   return
  }
  const min=t.engine==='matrix'?2:t.engine==='trace'?1:0
- if(min>project.items.length){
+ if(min>options.length){
   show(t.title,'<section><p>'+tr('Add at least ')+quantity(min,'source')+(isChinese()?'。':'.')+'</p>'+btn('import',tr('Import sources'),'Import','primary')+btn('note',tr('New note'),'NotebookPen')+'</section>');return
  }
  show(t.title,'<section><small>'+tr('Local template · Review before inserting')+'</small>'+
  (selection?'<label class="row"><input type="checkbox" id="scope" checked>'+tr('Use selected text')+'</label>':'')+
- (needs&&project.items.length?'<details '+(selected.size<min?'open':'')+'><summary>'+tr('Choose sources')+'</summary>'+project.items.map(i=>'<label class="row"><input class="pick" type="checkbox" value="'+i.id+'" '+(selected.has(i.id)?'checked':'')+'>'+esc(i.code+' · '+i.name)+'</label>').join('')+'</details>':'')+
+ (needs&&options.length?'<details class="sourcePicks" '+(selected.size<min?'open':'')+'><summary>'+tr('Choose sources')+'</summary>'+options.map(i=>'<label class="row"><input class="pick" type="checkbox" value="'+i.id+'" '+(selected.has(i.id)?'checked':'')+'><span>'+esc(i.name)+'</span></label>').join('')+'</details>':'')+
  '<div id="parts"></div></section><footer>'+btn('allParts',tr('Clear all'))+'<span id="chosen" role="status"></span><span class="grow"></span>'+btn('put:end',tr('Add to end'),'ArrowDownToLine')+btn('put:here',caret.length?tr('Insert after selection'):tr('Insert at cursor'),'TextCursorInput','primary')+'</footer>','large')
  const update=()=>{
-  const picked=$$('.pick:checked').map(b=>project.items.find(i=>i.id===b.value))
+  const picked=$$('.pick:checked').map(b=>options.find(i=>i.id===b.value))
   const q=($('#scope')?.checked?selection:paper.question)||tr('[Fill in]')
-  const lines=picked.length<min?[]:t.engine==='matrix'?[tr('Guiding question: ')+q,...picked.map(i=>i.code+' · '+tr(types[i.kind][0])+'\n'+tr('What was observed? Where is the evidence in this source?')+'\n'+tr('What can this source not explain?')),tr('Where do these accounts disagree? What other evidence could resolve it?')]:
-   t.engine==='trace'?picked.map(i=>i.code+' · '+tr(types[i.kind][0])+'\n'+tr('Location in source:')+'\n'+tr('Key passage and context:')+'\n'+tr('Proposed interpretation:')):
+  const lines=picked.length<min?[]:t.engine==='matrix'?[tr('Guiding question: ')+q,...picked.map(i=>i.line+'\n'+tr('What was observed? Where is the evidence in this source?')+'\n'+tr('What can this source not explain?')),tr('Where do these accounts disagree? What other evidence could resolve it?')]:
+   t.engine==='trace'?picked.map(i=>i.line+'\n'+tr('Location in source:')+'\n'+tr('Key passage and context:')+'\n'+tr('Proposed interpretation:')):
    t.steps.map(v=>v.replace(/\{question\}|\{sources\}/g,m=>m==='{question}'?q:picked.map(i=>i.code).join(', ')||tr('[Fill in]')))
   $('#parts').innerHTML=lines.map((t,j)=>'<label class="part"><input type="checkbox" checked value="'+j+'"><span>'+esc(t)+'</span></label>').join('')||'<p>'+tr('Choose at least ')+quantity(min,'source')+(isChinese()?'。':'.')+'</p>'
   const count=()=>{
@@ -72,17 +76,34 @@ async function makeBody(ext){
   if(invalid.length)throw Error(tr('Missing or changed copies: ')+invalid.join(', ')+tr('. Restore the copies or reimport the files and replace their citations.'))
  }
  const title=paper.title||tr('Untitled draft')
- const foot=r=>r.label
+ const {refs,style,markers,lines}=collectReferences()
+ const checked=new Set()
+ for(const r of refs){
+  if(!r.entry||!r.ref.file||checked.has(r.ref.file))continue
+  const file=r.entry.files.find(f=>f.id===r.ref.file)
+  if(!file||(await call('verify',{project:r.entry.id,files:[{id:file.id,digest:file.digest,code:'PDF'}]})).length)
+   throw Error(bi('A cited PDF is missing or changed. Restore the original copy.','所引文献的 PDF 副本缺失或变动，请恢复原副本。'))
+  checked.add(file.id)
+ }
+ let i=0
+ const resolve=()=>{
+  const n=i++
+  return {inline:markers.has(n)&&style!=='note',text:markers.get(n)||refs[n].label}
+ }
  if(ext==='md'){
   const notes=[]
-  const body=toMarkdown(paper,k=>notes.push(foot(reference(k))))
-  return base64('# '+title+'\n\n'+body+'\n\n'+notes.map((n,i)=>'[^'+(i+1)+']: '+n).join('\n'))
+  const body=toMarkdown(paper,()=>{
+   const m=resolve()
+   return m.inline?m.text:'[^'+notes.push(m.text)+']'
+  })
+  return base64('# '+title+'\n\n'+body+(lines.length?'\n\n## '+heading()+'\n\n'+lines.join('\n\n'):'')+'\n\n'+notes.map((n,i)=>'[^'+(i+1)+']: '+n).join('\n'))
  }
  const {Document,Paragraph,TextRun,Packer,HeadingLevel}=docx
  const para=children=>new Paragraph({children,spacing:{after:90}})
  const run=(text,size=22)=>new TextRun({text,size,font:{eastAsia:'SimSun',ascii:'Times New Roman'}})
  const footnotes={}
- const children=[new Paragraph({heading:HeadingLevel.TITLE,children:[run(title,34)]}),...wordParts(paper,reference,para,run,foot,footnotes)]
+ const children=[new Paragraph({heading:HeadingLevel.TITLE,children:[run(title,34)]}),...wordParts(paper,para,run,resolve,footnotes)]
+ if(lines.length)children.push(new Paragraph({heading:HeadingLevel.HEADING_1,children:[run(heading(),28)]}),...lines.map(t=>para([run(t)])))
  return Packer.toBase64String(new Document({creator:'ConField',title,footnotes,sections:[{children}]}))
 }
 Object.assign(actions,{
@@ -109,9 +130,17 @@ Object.assign(actions,{
   changed();tools();actions.filter('mine')
  },
  export(){
-  show(tr('Export draft'),'<section><p>'+tr('The export includes the draft and ')+quantity(refList().length,'citation')+tr('. Footnotes include source IDs and locations, not filenames, the research question or source memos.')+'</p><p>'+tr('Review the evidence and check the text for identifying information.')+'</p>'+btn('output:docx',tr('Word document · native footnotes'),'FileText','wide')+btn('output:md',tr('Markdown · footnote markers'),'Download','wide')+'</section>')
+  show(tr('Export draft'),'<section>'+styleBar()+reviewWarnings()+'<p>'+bi('Cited publications form the bibliography. Project sources stay in numbered footnotes.','只将引用过的文献编入文后书目。项目材料保留为编号脚注。')+'</p><p>'+tr('Review the evidence and check the text for identifying information.')+'</p>'+btn('bibliography',bi('Preview references','预览参考文献'),'BookOpen','wide')+btn('output:docx','Word','FileText','wide')+btn('output:md','Markdown','Download','wide')+'</section>')
+  $('#citeStyle').onchange=e=>{paper.style=e.target.value;changed()}
+  if($('.mixedVersions')){
+   $('.mixedVersions').insertAdjacentHTML('afterend','<label class="row"><input id="acceptVersions" type="checkbox">'+bi('Keep separate records for this export','本次导出保留各处题录，分别列入书目')+'</label>')
+  }
  },
  async output(ext){
+  if($('#acceptVersions')&&!$('#acceptVersions').checked){
+   $('#acceptVersions').focus()
+   throw Error(bi('Confirm the different records or return to the draft to revise citations.','请确认分别著录，或返回文稿修改引文。'))
+  }
   if(!plain(paper.ops).trim())throw Error(tr('Add text to your draft before exporting.'))
   const holder=$('#modal section')
   const buttons=$$('#modal button')

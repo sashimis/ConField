@@ -1,5 +1,14 @@
 # ConField changelog
 
+## v1.5.4-beta.1 · Read and write without a project
+
+- Start with a personal library, page notes or independent drafts. Resume reading and recover unfinished notes.
+- Drop files from Finder, choose a destination, distinguish editions, and attach PDFs to records. Exchange BibTeX, RIS and CSL-JSON.
+- Find PDF text by page and reuse specific locations. Keep printed locators distinct from PDF positions. Write notes into a draft with or without citations.
+- Preview bibliographies in GB/T 7714-2025 numeric or note style, APA 7 or Chicago 18 author-date. Export to Word or Markdown. Check quotations and confirm when restored and current metadata differ.
+- Use a separate local SQLite workspace. **There is no automatic migration from 1.4.** Back up your existing files first.
+- Public beta for Apple silicon only. Ad hoc signed, not notarized.
+
 ## v1.4.0-beta.3 · Bilingual edition
 
 - Switch between English and Simplified Chinese from the project list or editor. The choice persists across restarts.

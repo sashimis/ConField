@@ -4,3 +4,9 @@ Copyright 2026 ConField contributors
 ConField is distributed under the Apache License, Version 2.0.
 Third-party components retain their respective licenses. See THIRD_PARTY.md
 and Contents/Resources/LICENSES.txt inside the macOS application.
+
+The included citation engine is derived from citeproc-js 2.5.0,
+Copyright (c) 2009-2019 Frank Bennett, under the CPAL 1.0 option.
+Its unmodified source is distributed in Contents/Resources/citeproc_commonjs.js.
+See the build and attribution notice in THIRD_PARTY.md and LICENSES.txt.
+CSL styles and locales retain their CC BY-SA 3.0 attribution and terms.

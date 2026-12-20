@@ -38,20 +38,22 @@ function toMarkdown(doc,keyFor){
  return linesOf(doc).map(({spans,style:a})=>{
   const prefix=a.header?'#'.repeat(a.header+1)+' ':a.list==='bullet'?'- ':a.list?'1. ':a.blockquote?'> ':''
   return prefix+spans.map(s=>{
-   if(s.slot)return '[^'+keyFor(s.slot)+']'
+   if(s.slot)return keyFor(s.slot)
    const wrap=(s.bold?'**':'')+(s.italic?'*':'')
    return wrap+s.text+wrap
   }).join('')
  }).join('\n')
 }
-function wordParts(doc,found,para,run,foot,notes){
+function wordParts(doc,para,run,resolve,notes){
  const {Paragraph,TextRun,FootnoteReferenceRun,HeadingLevel}=docx
  let i=0,n=0
  return linesOf(doc).map(({spans,style:a})=>{
   if(a.list!=='ordered')n=0
   const children=spans.map(s=>{
    if(s.slot){
-    notes[++i]={children:[para([run(' '+foot(found(s.slot)),19)],50)]}
+    const {inline,text}=resolve()
+    if(inline)return run(text,22)
+    notes[++i]={children:[para([run(' '+text,19)],50)]}
     return new FootnoteReferenceRun(i)
    }
    return new TextRun({text:s.text,bold:s.bold||!!a.header,italics:s.italic,size:a.header?(a.header===1?29:26):23,font:{eastAsia:'SimSun',ascii:'Times New Roman',hAnsi:'Times New Roman'},color:a.header?'1B473D':a.blockquote?'395B55':'18221F'})
@@ -144,6 +146,7 @@ function paintMeta(){
  const outline=freshOutline()
  $$('.outline13').forEach(box=>{box.innerHTML=outline.map(k=>'<button data-a="jump:'+k.pos+'" class="level'+k.level+'" title="'+esc(k.title)+'">'+ico('Heading'+k.level,14)+'<span>'+esc(k.title||tr('Untitled heading'))+'</span></button>').join('')||'<div class="caption">'+tr('No headings yet')+'</div>'})
 }
+let lastClip=null
 function buildEditor(){
  editor=new Quill('#prose',{theme:null,formats:['source13','header','bold','italic','blockquote','list'],placeholder:tr('Start with a question, an observation or a claim…'),modules:{toolbar:false,history:{delay:700,maxStack:120,userOnly:true}}})
  const root=editor.root
@@ -155,24 +158,44 @@ function buildEditor(){
   const ops=editor.getContents(s.index,s.length).ops
   if(!ops.some(o=>o.insert.source13))return false
   e.preventDefault();e.stopImmediatePropagation()
-  e.clipboardData.setData('text/plain',ops.map(o=>typeof o.insert==='string'?o.insert:'〔'+reference(o.insert.source13).label+'〕').join(''))
-  e.clipboardData.setData('application/x-confield',JSON.stringify({doc:paper.id,ops}))
+  const text=ops.map(o=>typeof o.insert==='string'?o.insert:'〔'+reference(o.insert.source13).label+'〕').join('')
+  lastClip={token:uid(),project:project.id,text,ops,refs:structuredClone(paper.refs)}
+  e.clipboardData.setData('text/plain',text)
+  e.clipboardData.setData('application/x-confield',lastClip.token)
   return true
  }
  root.setAttribute('aria-label',tr('Draft body'));root.setAttribute('aria-multiline','true');root.setAttribute('role','textbox');root.spellcheck=false
  root.addEventListener('paste',e=>{
   e.preventDefault();e.stopImmediatePropagation()
   const own=e.clipboardData.getData('application/x-confield')
-  if(own)try{
-   const data=JSON.parse(own)
-   if(data.doc===paper.id&&data.ops.every(o=>typeof o.insert==='string'||reference(o.insert.source13).valid)){
-    const clone=new Delta()
-    for(const o of data.ops)clone.insert(typeof o.insert==='string'?o.insert:{source13:o.insert.source13})
-    writeAt(clone,caret.index,caret.length);return
-   }
-  }catch{say(tr('Use Insert citation to reconnect the source.'))}
   const t=e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')
-  if(t)try{writeAt(t,caret.index,caret.length)}catch(e){fail(e.message)}
+  const clip=lastClip
+  if(clip&&t===clip.text&&(!own||own===clip.token)&&clip.project===project.id){
+   const patch=new Delta(),refs={}
+   for(const op of clip.ops){
+    if(typeof op.insert==='string')patch.insert(op.insert,op.attributes)
+    else{
+     const ref=clip.refs[op.insert.source13]
+     if(!ref){fail(tr('Use Insert citation to reconnect the source.'));return}
+     const id=uid()
+     refs[id]=structuredClone(ref)
+     patch.insert({source13:id},op.attributes)
+    }
+   }
+   Object.assign(paper.refs,refs)
+   try{writeAt(patch,caret.index,caret.length)}catch(error){
+    for(const id of Object.keys(refs))delete paper.refs[id]
+    fail(error.message)
+   }
+   return
+  }
+  const paste=()=>{if(t)writeAt(t,caret.index,caret.length)}
+  if(own||/〔[^〕\n]*·[^〕\n]*〕/.test(t)){
+   show(bi('Unlinked citations','引文未关联'),'<section><p>'+bi('These citations cannot be linked automatically. Pasting text alone will not generate a bibliography.','引用无法自动关联。仅粘贴文字不会生成书目，请重新关联出处。')+'</p></section><footer>'+btn('close',bi('Cancel','取消'),'X')+btn('pasteText',bi('Paste text only','仅粘贴文字'),'Clipboard')+'</footer>')
+   actions.pasteText=()=>{closeDlg();paste()}
+   return
+  }
+  try{paste()}catch(error){fail(error.message)}
  },true)
  root.addEventListener('drop',e=>{e.preventDefault();e.stopImmediatePropagation()},true)
  const openChip=e=>{
@@ -180,7 +203,8 @@ function buildEditor(){
   if(!el)return
   e.preventDefault()
   const s=reference(el.dataset.slot)
-  if(s.valid)openSource(s.item.id,s.ref,editor.getIndex(Quill.find(el)))
+  if(s.entry)locateEntry(s.entry,s.ref,editor.getIndex(Quill.find(el))).catch(e=>fail(e.message))
+  else if(s.valid)openSource(s.item.id,s.ref,editor.getIndex(Quill.find(el)))
   else fail(tr('Source not found. Restore an earlier version or remove this citation and insert it again.'))
  }
  root.addEventListener('mousedown',e=>{if(e.target.closest('.inline-ref'))e.preventDefault()})

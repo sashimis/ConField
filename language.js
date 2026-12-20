@@ -26,7 +26,7 @@ function renderFormat(){
  }
 }
 function renderFooter(){
- $('#write footer').innerHTML='<span id="count"></span><span id="refCount"></span><span class="grow"></span>'+btn('audit',tr('Check citations'),'ScanSearch')+icon('theme','Moon',tr('Switch theme'))
+ $('#write footer').innerHTML='<span id="count"></span><span id="refCount"></span><span class="grow"></span>'+btn('bibliography',bi('References','参考文献'),'BookOpen')+btn('audit',tr('Check citations'),'ScanSearch')+icon('theme','Moon',tr('Switch theme'))
 }
 async function switchLanguage(next){
  if(!['en','zh-Hans'].includes(next)||locale===next||modal.open)return
@@ -62,7 +62,9 @@ async function switchLanguage(next){
   if($('#first'))$('#first').value=input??''
  }
  nav();topBar()
- document.title='ConField · '+(project?.name||tr('My projects'))
+ if(!$('#reader').hidden){if(reading)renderReading();else await openPicker(false)}
+ document.title='ConField 1.5.4 · '+(project?workspaceName(project):bi('Home','工作台'))
+ if(!$('#reader').hidden)return
  if(paper&&caret.length)returnToText()
  else $('#language').focus({preventScroll:true})
  $('#side nav').scrollTop=side

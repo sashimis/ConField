@@ -13,6 +13,8 @@ build/
 workspace.json
 previous.json
 Independent-14/
+Preview-15/
+Beta-15/
 Sources/
 # Older workspaces use the original storage directory name.
 材料/

@@ -26,6 +26,10 @@ function locationLabel(item,ref){
 }
 function reference(k){
  const ref=paper.refs[k],item=project.items.find(i=>i.id===ref?.id)
+ if(ref?.entry&&getEntry(ref.entry)?.csl){
+  const e=getEntry(ref.entry)
+  return academicRef(ref,ref.snapshot?{...e,csl:ref.snapshot,title:ref.snapshot.title}:e)
+ }
  if(!item)return {valid:false,label:tr('Source unavailable'),short:tr('Missing source')}
  const loc=locationLabel(item,ref)
  return {ref,item,valid:true,label:item.code+' · '+(['pdf','image'].includes(item.kind)?'':tr(types[item.kind][0])+' · ')+loc,short:item.code+' · '+loc}
@@ -38,7 +42,7 @@ function sizeText(n){
 }
 function library(cite=false){
  const groups=[...new Set(project.items.map(i=>i.group).filter(Boolean))]
- show(cite?tr('Insert citation'):tr('Project sources'),'<section class="row libraryBar"><input type="search" id="find" placeholder="'+tr('Search names, IDs, sessions or memos')+'" aria-label="'+tr('Search sources')+'"><select id="kind" aria-label="'+tr('Source type')+'"><option value="">'+tr('All types')+'</option>'+Object.entries(types).map(([k,t])=>'<option value="'+k+'">'+tr(t[0])+'</option>').join('')+'</select>'+(groups.length?'<select id="eventFilter" aria-label="'+tr('Filter by session')+'"><option value="">'+tr('All sessions')+'</option>'+groups.map(g=>'<option>'+esc(g)+'</option>').join('')+'</select>':'')+'</section><section id="items"></section><footer>'+btn('note',tr('New note'),'NotebookPen')+btn('import',tr('Import sources'),'Import','primary')+'</footer>','large')
+ show(cite?tr('Insert citation'):tr('Project sources'),'<section class="row libraryBar"><input type="search" id="find" placeholder="'+tr('Search names, IDs, sessions or memos')+'" aria-label="'+tr('Search sources')+'"><select id="kind" aria-label="'+tr('Source type')+'"><option value="">'+tr('All types')+'</option>'+Object.entries(types).map(([k,t])=>'<option value="'+k+'">'+tr(t[0])+'</option>').join('')+'</select>'+(groups.length?'<select id="eventFilter" aria-label="'+tr('Filter by session')+'"><option value="">'+tr('All sessions')+'</option>'+groups.map(g=>'<option>'+esc(g)+'</option>').join('')+'</select>':'')+'</section><section id="items"></section><footer>'+btn('note',tr('New note'),'NotebookPen')+btn('chooseFiles',bi('Drop or select files','拖入或选择文件'),'FolderInput','primary')+'</footer>',cite?'large library-dialog citing':'large library-dialog')
  function filter(){
   const q=$('#find').value.trim().toLowerCase(),kind=$('#kind').value
   $('#items').innerHTML=project.items.filter(i=>(!kind||kind===i.kind)&&(!$('#eventFilter')?.value||$('#eventFilter').value===i.group)&&[i.code,i.name,i.group,i.memo,i.text,...i.marks.map(m=>m.note)].join(' ').toLowerCase().includes(q)).map(i=>'<button class="material" data-a="item:'+i.id+'"><span class="kind '+i.kind+'">'+ico(types[i.kind][1],21)+'</span><span>'+esc(i.name)+'<small>'+i.code+' · '+tr(types[i.kind][0])+(i.group?' · '+esc(i.group):'')+' · '+quantity(i.marks.length,'marker')+(i.size?' · '+sizeText(i.size):'')+'</small></span>'+ico('ChevronRight')+'</button>').join('')||'<p>'+(project.items.length?tr('No matches. Try another keyword or filter.'):tr('No sources yet. Import a file or write a field note.'))+'</p>'
@@ -155,12 +159,19 @@ async function openSource(id,ref=null,index=null){
  const s={item,index,at:ref?.at||1,col:ref?.col||0,sheet:ref?.sheet||0,ticket:0}
  const loc=media?field('time',tr('Start (HH:MM:SS)'),ref?.time||'00:00:00',12)+field('end',tr('End (optional)'),ref?.end||'',12)+btn('play',tr('Open player'),'Play'):
  kind==='image'?'':(table?'<select aria-label="'+tr('Sheet')+'" id="sheet"></select><b id="addr"></b>':'')+icon('move:-1','ChevronLeft',tr('Previous location'))+'<label class="row">'+(kind==='pdf'?tr('PDF page'):word?tr('Paragraph'):tr('Row'))+'<input id="loc" type="number" value="'+s.at+'" min="1"><span id="n"></span></label>'+icon('move:1','ChevronRight',tr('Next location'))+btn('move:0',tr('Go'),'CornerDownLeft')
- show(item.code+' · '+item.name,'<section class="viewer"><div class="locator row">'+loc+'</div><div id="view" tabindex="0" role="region" aria-label="'+tr('Source content')+'">'+tr('Loading source…')+'</div><div class="row marker"><input id="remark" maxlength="500" aria-label="'+tr('Location note')+'" placeholder="'+tr('Observation or question about this location')+'">'+btn('markNow',tr('Add marker'),'BookmarkPlus')+'</div><div id="marks"></div><div class="details"><label class="memo">'+tr('Session or case ID')+'<input id="groupName" list="suggest" maxlength="64" placeholder="'+tr('e.g. A02')+'" value="'+esc(item.group)+'"><datalist id="suggest">'+[...new Set(project.items.map(i=>i.group).filter(Boolean))].map(g=>'<option value="'+esc(g)+'"></option>').join('')+'</datalist></label><label class="memo">'+tr('Source memo')+'<textarea id="memo" rows="2" maxlength="5000" placeholder="'+tr('Origin, date or usage restrictions')+'">'+esc(item.memo)+'</textarea></label></div></section><footer>'+(item.size?icon('reveal','FolderOpen',tr('Show copy in Finder')):'')+(line?btn('draftFrom',tr('Create draft'),'FilePlus2'):'')+btn('cite',index===null?tr('Insert citation'):tr('Update citation'),'Quote','primary')+'</footer>','large source',()=>{
+ show(item.code+' · '+item.name,'<section class="viewer"><div class="locator row">'+loc+'</div><div id="view" tabindex="0" role="region" aria-label="'+tr('Source content')+'">'+tr('Loading source…')+'</div><div class="row marker"><input id="remark" maxlength="500" aria-label="'+tr('Location note')+'" placeholder="'+tr('Observation or question about this location')+'">'+btn('markNow',tr('Add marker'),'BookmarkPlus')+'</div><div id="marks"></div><div class="details"><label class="memo">'+tr('Session or case ID')+'<input id="groupName" list="suggest" maxlength="64" placeholder="'+tr('e.g. A02')+'" value="'+esc(item.group)+'"><datalist id="suggest">'+[...new Set(project.items.map(i=>i.group).filter(Boolean))].map(g=>'<option value="'+esc(g)+'"></option>').join('')+'</datalist></label><label class="memo">'+tr('Source memo')+'<textarea id="memo" rows="2" maxlength="5000" placeholder="'+tr('Origin, date or usage restrictions')+'">'+esc(item.memo)+'</textarea></label></div></section><footer>'+(item.size?icon('reveal','FolderOpen',tr('Show copy in Finder')):'')+(kind==='pdf'?btn('promotePDF',bi('Link to library','关联题录'),'LibraryBig'):'')+(line?btn('draftFrom',tr('Create draft'),'FilePlus2'):'')+btn('cite',index===null?tr('Insert citation'):tr('Update citation'),'Quote','primary')+'</footer>','large source',()=>{
   sourceSession=null
  if(media)call('stop')
   returnToText()
  })
  sourceSession=s;marks(s)
+ if(kind==='pdf'&&item.digest){
+  const matches=state.entries.filter(e=>e.csl&&!e.archived&&e.files.some(f=>f.digest===item.digest))
+  if(matches.length){
+   const list=matches.map(e=>btn('related15:'+e.id,e.title,'BookOpen','wide')).join('')
+   $('#marks').insertAdjacentHTML('afterend','<details><summary>'+bi('Library records with this PDF','含此 PDF 的文献题录')+' · '+matches.length+'</summary>'+list+'</details>')
+  }
+ }
  $('#remark').value=item.pendingMark||''
  $('#remark').oninput=e=>{item.pendingMark=e.target.value;changed(false)}
  $('#groupName').oninput=e=>{item.group=e.target.value.trim();changed(false)}
@@ -186,10 +197,16 @@ async function openSource(id,ref=null,index=null){
  }catch(e){if(sourceSession===s){$('#view').textContent=tr('Preview unavailable. Check the file format or open the copy in Finder.');fail(e.message+tr(' Try a smaller file in a supported format.'))}}
 }
 Object.assign(actions,{
- library:()=>library(),citation:()=>library(true),item:id=>openSource(id),
+ library:()=>library(),citation:()=>openPicker(),field15:()=>library(true),item:id=>openSource(id),
  ref(i){
   const r=refList()[i];if(!r.valid)throw Error(tr('Remove the broken citation and cite the source again.'))
-  return openSource(r.item.id,r.ref)
+  let index=0,seen=0
+  for(const op of paper.ops){
+   if(op.insert.source13&&seen++===+i)break
+   index+=typeof op.insert==='string'?op.insert.length:1
+  }
+  if(r.entry)return locateEntry(r.entry,r.ref,index)
+  return openSource(r.item.id,r.ref,index)
  },
  async import(){
   if(importing)return
@@ -252,7 +269,7 @@ Object.assign(actions,{
   if(!s.lines)throw Error(tr('Wait for the text to load.'))
   const t=s.lines.join('\n')
   if(t.length>limit)throw Error(tr('Split the file into drafts of at most 150,000 characters each.'))
-  addDoc(fresh(s.item.name.slice(0,150),t))
+  addDoc({...fresh(s.item.name.slice(0,150),t),sourceTextOnly:s.item.kind==='word'})
  },
  cite(){
   const s=sourceSession,r=locationOf(s),k=uid(),pos=s.index??caret.index+caret.length

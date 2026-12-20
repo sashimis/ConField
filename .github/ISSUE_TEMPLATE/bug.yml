@@ -9,7 +9,7 @@ body:
     id: environment
     attributes:
       label: ConField version, macOS version and chip
-      placeholder: "For example: v1.4.0-beta.2, macOS 15, M2"
+      placeholder: "For example: v1.5.4-beta.1, macOS 15, M2"
     validations:
       required: true
   - type: textarea
