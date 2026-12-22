@@ -139,11 +139,12 @@ function pageRecovery(){
  const items=pageBuffers()
  if(!items.length)return ''
  const caption=bi('Unfinished page notes','未完成的阅读笔记')
- return '<details class="recoverList pageRecovery" open><summary>'+caption+' · '+items.length+'</summary>'+items.map(i=>btn('resumePage:'+encodeURIComponent(i.key),(i.legacy?bi('Previous preview · ','旧版待认领 · '):'')+i.title+(i.physical?' · PDF '+i.physical:'')+' · '+i.text.slice(0,38),'FilePenLine','wide')).join('')+'</details>'
+ return '<details class="recoverList pageRecovery" open><summary>'+caption+' · '+items.length+'</summary>'+items.map(i=>btn('resumePage:'+encodeURIComponent(i.key),(i.detached?bi('PDF removed · ','原 PDF 已移除 · '):i.legacy?bi('Previous preview · ','旧版待认领 · '):'')+i.title+(i.physical?' · PDF '+i.physical:'')+' · '+i.text.slice(0,38),'FilePenLine','wide')).join('')+'</details>'
 }
 function resumePage(key,verified){
  const buffer=pageBuffers().find(b=>b.key===decodeURIComponent(key))
  if(!buffer)return
+ if(buffer.detached)return detachedDraft(buffer)
  if(buffer.legacy){
   const to=readerKey(buffer)
   if(state.pageDrafts[to])throw Error(bi('Save the current page note first.','请先保存当前页的草稿。'))
@@ -157,7 +158,7 @@ function startReading(id,file,physical,printed,selected){
  const e=getEntry(id)
  if(!e)throw Error(bi('Select an available entry.','请选择可用条目。'))
  const origin=e.origin
- if(origin&&e.related===origin.entry&&getEntry(origin.entry)&&file===undefined)
+ if(origin&&e.related===origin.entry&&getEntry(origin.entry)&&file===undefined&&(!origin.file||getEntry(origin.entry).files.some(f=>f.id===origin.file)))
   return startReading(origin.entry,origin.file||'',origin.physical,origin.printed,e.id)
  const last=file===undefined?state.readingPositions?.[readingScope()]?.[id]:null
  const resume=last&&e.files.some(f=>f.id===last.file)?last:null

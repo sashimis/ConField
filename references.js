@@ -13,7 +13,10 @@ const parsePeople=s=>s.split(/[;；\n]/).map(v=>v.trim()).filter(Boolean).map(n=
 const cleanId=s=>String(s||'').trim().toLowerCase().replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/,'')
 const shortAuthor=c=>c.author?.[0]?.family||c.author?.[0]?.literal||c.title
 function recordLabel(e){
- if(!e.csl)return [e.issuer,e.date,e.folder].filter(Boolean).join(' · ')
+ if(!e.csl){
+  const d=e.detachedPage
+  return [e.issuer,e.date,e.folder,d&&bi('PDF removed','原 PDF 已移除'),d?.physical&&'PDF '+d.physical,d?.printed&&bi('Printed p. ','印刷页 ')+d.printed].filter(Boolean).join(' · ')
+ }
  const c=e.csl
  return [people(c.author),year(c),c.edition&&bi('Edition ','版次 ')+c.edition,c['container-title']||c.publisher,
   c.ISBN?'ISBN '+c.ISBN:c.DOI?'DOI '+c.DOI:'',e.files?.length?'PDF × '+e.files.length:''].filter(Boolean).join(' · ')

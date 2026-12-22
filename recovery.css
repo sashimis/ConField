@@ -1,0 +1,22 @@
+.vault163 h3{font-size:1rem;margin:18px 0 6px}
+.vault163 button,.pending163 button,.path163,.notice162{white-space:normal;overflow-wrap:anywhere;height:auto;text-align:start}
+.vault163 button{margin:3px 0;min-height:42px}
+.vault163 button span,.pending163 button span{min-width:0}
+.vault163 .hint163,#formSaved{display:block;font-size:.88rem;line-height:1.55;color:var(--muted)}
+.pending163{margin:8px 0;max-height:160px;overflow:auto}
+#formSaved{grid-column:1/-1}
+#modal footer:has(#formSaved),#error,#warning{flex-wrap:wrap}
+#modal .check16 span{min-width:0;overflow-wrap:anywhere}
+#modal .check16{white-space:normal}
+#modal .path163{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:860px){.sideEnd button{white-space:normal}}
+.warn164{background:var(--rail);padding:8px 14px;color:var(--warn);max-height:128px;overflow:auto;overflow-wrap:anywhere}
+.warn164 summary,#changes164 summary{cursor:pointer}
+#changes164{padding:5px 0;overflow-wrap:anywhere}
+#changes164 p{margin:2px 0}
+#modal .review164{display:grid;gap:6px}
+#modal .review164 label{max-width:100%;min-width:0}
+#modal .review164 input{flex-shrink:0}
+.formState164{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;grid-column:1/-1}
+.formState164 button{font-size:.85rem}
+.formState164 button[hidden]{display:none}

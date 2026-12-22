@@ -1,0 +1,13 @@
+.counts162{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:0 20px;margin:0}
+.counts162 div,.usage162 p{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:9px 0}
+.counts162 dd,.usage162 b{color:var(--pine);margin:0;font-variant-numeric:tabular-nums;font-weight:600}
+.notice162{padding:12px 14px;background:var(--rail);border-left:3px solid var(--pine);color:var(--ink);overflow-wrap:anywhere}
+.danger16{color:var(--warn);border-color:currentColor}
+.demoList162{margin:0 0 0 24px;padding-inline-start:16px}
+#modal .flagBox16{max-height:38dvh;overflow:auto;overscroll-behavior:contain}
+#modal .flagBox16 label{align-items:start}
+#modal .flagBox16 small{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+#modal .notice162:empty{display:none}
+#modal #publishMeta16{line-height:1.6}
+#modal.review162{overflow-wrap:anywhere}
+#modal .row:has([data-a=askDeleteDoc]){flex-wrap:wrap}

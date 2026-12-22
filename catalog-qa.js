@@ -74,3 +74,4 @@ async function testCatalog(phase,check,snap){
  await switchLanguage('en')
  await flush()
 }
+

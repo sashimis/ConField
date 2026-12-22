@@ -8,8 +8,8 @@ async function verify(version){
   const page=await browser.newPage({offline:true})
   const cases={'Mixed-gb':2,'Mixed-note':4,'Mixed-apa':2,'Mixed-chicago':2,'Fieldwork draft':6}
   if(version!=='1.5.1')Object.assign(cases,{'Page-note':5,'Copied-references':0})
-  if(['1.5.3','1.5.4'].includes(version))Object.assign(cases,{History153:2,Page153:1,Quote153:1})
-  if(version==='1.5.4')cases.Independent154=3
+  if(['1.5.3','1.5.4','1.6.0','1.6.1','1.6.4'].includes(version))Object.assign(cases,{History153:2,Page153:1,Quote153:1})
+  if(['1.5.4','1.6.0','1.6.1','1.6.4'].includes(version))cases.Independent154=3
   for(const [name,expected] of Object.entries(cases)){
    const filename=fs.readdirSync(qa).filter(f=>f.endsWith('-'+name+'_V'+version+'.docx')).sort().at(-1)
    assert(filename,'Missing QA export: '+name)
@@ -56,4 +56,4 @@ async function verify(version){
   console.log(version,report.length,'DOCX checks passed')
  }finally{await browser.close()}
 }
-verify(process.argv[2]||'1.5.4').catch(e=>{console.error(e);process.exitCode=1})
+verify(process.argv[2]||'1.6.4').catch(e=>{console.error(e);process.exitCode=1})

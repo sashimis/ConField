@@ -1,6 +1,7 @@
 const writingShelf=()=>state.projects.find(p=>p.personal)
 modal.addEventListener('close',()=>{
  if(!state||project||modal.open||!$('#reader').hidden||locked)return
+ if(teachingOn){if(modal.classList.contains('kb'))renderTeaching();return}
  const initial=$('#first')?.value
  renderHome(viewingArchive)
  if($('#first'))$('#first').value=initial||''
@@ -47,20 +48,22 @@ function personalHome(){
  const recent=state.entries.filter(e=>!e.archived).sort((a,b)=>b.updated-a.updated)
  const newNotes=recent.filter(e=>!e.csl).slice(0,3)
  const content=(title,body)=>'<section class="deskSection"><h2>'+title+'</h2>'+body+'</section>'
- const quick=btn('catalog:reference',bi('Read','读文献'),'BookOpen')+btn('entry:note',bi('New note','记笔记'),'NotebookPen')+btn('newPersonal',bi('New draft','写文稿'),'FilePenLine','primary')
+ const quick=btn('teaching',bi('Teaching','教学工作台'),'GraduationCap','tone16')+btn('catalog:reference',bi('Read','读文献'),'BookOpen')+btn('entry:note',bi('New note','记笔记'),'NotebookPen')+btn('newPersonal',bi('New draft','写文稿'),'FilePenLine','primary')
  let rows=items.slice(0,4)
  if(!rows.length)rows=recent.filter(e=>e.csl).slice(0,3).map(e=>homeRow('readEntry:'+e.id,'BookOpen',e.title,recordLabel(e)||kindNames()[e.kind]))
  if(items.length>4)rows.push(btn('recentList',bi('Reading history','全部阅读记录'),'History'))
  const read=rows.length?content(items.length?bi('Continue reading','继续阅读'):bi('Recently added','最近入库'),rows.join('')):''
+ const nextMeetings=terms16().filter(x=>!x.t.closed).map(({c,t})=>({c,t,l:t.lessons.find(l=>l.status==='planned')})).filter(x=>x.l)
+ const courses=nextMeetings.length?content(bi('Teaching · next planned','教学 · 下一课'),nextMeetings.slice(0,3).map(({c,t,l})=>homeRow('classUsage:'+c.id+':'+t.id+':'+l.id,'GraduationCap',c.name+' · '+sessionTitle(l),termTitle(t)+' · '+displayDay(t,l,true))).join('')):''
  const writing=docs.length?content(bi('Independent drafts','独立文稿'),docs.slice(0,5).map(d=>homeRow('personalDoc:'+d.id,'FileText',d.title||tr('Untitled draft'),when(d.updated))).join('')+(docs.length>5?btn('personalList',bi('All drafts','全部独立文稿'),'Files'):'')):''
  const notes=newNotes.length?content(bi('Latest notes','最近笔记'),newNotes.map(e=>homeRow('readEntry:'+e.id,glyph(e.kind),e.title,getEntry(e.related)?.title||recordLabel(e)||kindNames()[e.kind])).join('')):''
  const library='<div class="personalTop"><h1>'+bi('My desk','个人工作台')+'</h1><div class="row">'+quick+'</div></div>'
- const intro=!recent.length&&!docs.length?'<div class="firstReading">'+btn('chooseFiles',bi('Import PDFs or references','导入 PDF 或题录'),'FolderInput','pickFiles')+btn('catalog:all',bi('Browse library','浏览知识库'),'LibraryBig')+'</div>':''
+ const intro=!recent.length&&!docs.length?'<div class="firstReading">'+btn('chooseFiles',bi('Import PDFs or references','导入 PDF 或题录'),'FolderInput','pickFiles')+btn('catalog:all',bi('Browse library','浏览知识库'),'LibraryBig')+btn('openLegacyImport',bi('Import workspace','导入旧工作区'),'Database')+'</div>':''
  const header=area.querySelector('h1')
  const title=document.createElement('h2')
  title.textContent=header.textContent;header.replaceWith(title)
- const unfinished=pageRecovery()+recoveryList(false)
- area.insertAdjacentHTML('afterbegin',library+intro+(unfinished?'<div class="deskDrafts">'+unfinished+'</div>':'')+'<div class="personalColumns"><div>'+read+notes+'</div><div>'+writing+'</div></div>')
+ const unfinished=formList()+pageRecovery()+recoveryList(false)
+ area.insertAdjacentHTML('afterbegin',library+intro+(unfinished?'<div class="deskDrafts">'+unfinished+'</div>':'')+'<div class="personalColumns"><div>'+courses+read+notes+'</div><div>'+writing+'</div></div>')
  if(start){
   start.querySelector('.mark').remove()
   start.querySelector('h2').remove()

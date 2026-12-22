@@ -1,15 +1,15 @@
 {
   "name": "confield",
-  "version": "1.5.4-beta.1",
+  "version": "1.6.4-preview.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "ConField: A local-first workspace for field research and writing",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
     "build": "node build.cjs",
-    "test": "node fixtures.cjs && node build.cjs --qa && node interface.cjs && node verify-exports.cjs"
+    "test": "node fixtures.cjs && node build.cjs --qa && node interface.cjs && node verify-exports.cjs && node teaching-ui.cjs && node workspace-qa.cjs && node workspace-ui.cjs && node daily-qa.cjs && node daily-ui.cjs"
   },
   "dependencies": {
     "@citation-js/core": "0.9.0",

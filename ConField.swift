@@ -4,6 +4,7 @@ import PDFKit
 import AVKit
 import UniformTypeIdentifiers
 import CryptoKit
+import SQLite3
 
 struct Issue: LocalizedError {
     let message:String
@@ -57,6 +58,17 @@ func create(_ url:URL)throws->URL{
     try fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
     return url
 }
+func teachingText(_ u:URL)throws->[String:Any]{
+    let ext=u.pathExtension.lowercased()
+    guard ["docx","txt","md"].contains(ext),
+          let attr=try? u.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey]),
+          attr.isRegularFile==true,attr.isSymbolicLink != true,
+          let size=attr.fileSize,size>0,size<=24*1024*1024,
+          let bytes=try? Data(contentsOf:u),bytes.count==size else{
+        throw Issue("Choose a nonempty DOCX, TXT or Markdown file up to 24 MiB.")
+    }
+    return ["name":u.deletingPathExtension().lastPathComponent,"ext":ext,"data":bytes.base64EncodedString()]
+}
 func preview(_ url:URL,_ p:Int)throws->[String:Any]{
     let ext=url.pathExtension
     guard let kind=kinds[ext],let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize else{throw Issue("Copy not found. Import the original again.")}
@@ -85,13 +97,18 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
     var win:NSWindow!
     var web:FileDropView!
     var batch:ImportBatch?
+    var transferActive=false
     #if VERIFY
     var rejectBatchForTest=false
     #endif
-    func applicationWillTerminate(_ notification:Notification){batch?.discard()}
+    func applicationWillTerminate(_ notification:Notification){batch?.discard();discardPreview()}
     var movie:NSPanel?
     let player=AVPlayerView()
     var root:URL!
+    var baseFolder:URL!
+    var previewDir:URL?
+    var workspaceBlocked=false
+    var blockReason=""
     var lockFD:Int32 = -1
     var closing=false
     var language="en"
@@ -120,23 +137,35 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
 #if VERIFY
         let args=CommandLine.arguments
         if args.count==3 && args[1]=="--confield-test" {
-            guard ["first","reopen"].contains(args[2]) else{exit(6)}
+            guard ["first","reopen","resumeCourse"].contains(args[2]) else{exit(6)}
             phase=args[2]
         }
 #endif
         do{
             if phase.isEmpty{
-                root=try folder(fm.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true).appendingPathComponent("ConField/Beta-15"))
+                baseFolder=try folder(fm.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true).appendingPathComponent("ConField"))
             }else{
-                root=try folder(qa.appendingPathComponent("TestUser"))
-                DispatchQueue.main.asyncAfter(deadline:.now()+95){exit(7)}
+                baseFolder=try folder(qa)
+                DispatchQueue.main.asyncAfter(deadline:.now()+120){exit(7)}
             }
-            root=root.resolvingSymlinksInPath()
+            baseFolder=baseFolder.resolvingSymlinksInPath()
+            do{root=try initialRoot()}catch{
+                root=baseFolder
+                workspaceBlocked=true
+            }
             if let preferred=try? String(contentsOf:languageFile,encoding:.utf8){language=preferred}
             else if phase.isEmpty && Locale.preferredLanguages.first?.hasPrefix("zh")==true {language="zh-Hans"}
-            lockFD=open(root.appendingPathComponent("active.lock").path,O_RDWR|O_CREAT,0o600)
+            lockFD=open(baseFolder.appendingPathComponent("daily-safe.lock").path,O_RDWR|O_CREAT,0o600)
             guard lockFD>=0,flock(lockFD,LOCK_EX|LOCK_NB)==0 else{throw Issue(tr("Workspace unavailable. Close other ConField windows and check folder permissions."))}
-            store=try LibraryStore(root)
+            do{
+                guard !workspaceBlocked else{throw Issue("The backup is incomplete, changed or incompatible. No workspace was replaced.")}
+                store=try LibraryStore(root)
+                try store.validate()
+                _=try store.load()
+            }catch{
+                workspaceBlocked=true
+                blockReason=(error as? Issue)?.message ?? "Cannot open or save the personal library. Back up the workspace and check disk space."
+            }
         }catch{if !phase.isEmpty{print(error);exit(2)};NSAlert(error:error).runModal();exit(1)}
         let config=WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -154,7 +183,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         web.loadFileURL(previewFile,allowingReadAccessTo:previewFile)
     }
     func updateLanguage(){
-        win.title="ConField  ·  "+tr("Research Workspace")+"    v1.5.4-beta.1 · \(tr("Library"))"
+        win.title="ConField  ·  "+tr("Research Workspace")+"    V1.6.4 · \(tr("Teaching workspace"))"
         let bar=NSMenu()
         func menu(_ name:String,_ entries:[(String,String,String)]){
             let item=bar.addItem(withTitle:tr(name),action:nil,keyEquivalent:"")
@@ -183,7 +212,8 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
     }
     func windowWillClose(_ n:Notification){if (n.object as? NSWindow)===movie{player.player?.pause()}}
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply{
-        if !ready && !dirty{return .terminateNow}
+        if transferActive{return .terminateCancel}
+        if workspaceBlocked || (!ready && !dirty){return .terminateNow}
         if closing{return .terminateLater}
         closing=true
         web.callAsyncJavaScript("return await leave()",arguments:[:],in:nil,in:.page){r in
@@ -240,8 +270,9 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         movie?.close()
     }
     func workspaceSave(_ raw:String)throws{
+        guard !transferActive,!workspaceBlocked,ready else{throw Issue("Close the previous app and retry the import.")}
         let data=Data(raw.utf8)
-        guard data.count<48_000_000,let obj=try JSONSerialization.jsonObject(with:data) as? [String:Any],obj["schema"] as? String=="confield15",obj["projects"] is [Any] else{throw Issue("Save failed. Export your draft, then shorten long notes and try again.")}
+        guard data.count<48_000_000,let obj=try JSONSerialization.jsonObject(with:data) as? [String:Any],obj["schema"] as? String=="confield16",obj["projects"] is [Any] else{throw Issue("Save failed. Export your draft, then shorten long notes and try again.")}
         let backup=root.appendingPathComponent("previous.json")
         if Date().timeIntervalSince(lastBackup)>120{
             let old=Data(try store.load().utf8)
@@ -258,6 +289,32 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         guard dir.standardizedFileURL.path==dir.resolvingSymlinksInPath().path else{throw Issue("Source link changed. Import the file again.")}
         return try folder(dir)
     }
+    private func legacyParentURL()->URL{
+        #if VERIFY
+        if !phase.isEmpty{return qa.appendingPathComponent("LegacySim")}
+        #endif
+        return root.deletingLastPathComponent()
+    }
+    private func listLegacyWorkspaces()->[[String:String]]{
+        let parent=legacyParentURL()
+        let candidates=["Workspace","Beta-15","Preview-16","Preview-15","Independent-14"]
+        var found=[[String:String]]()
+        for name in candidates{
+            let dir=parent.appendingPathComponent(name)
+            if name=="Independent-14"{
+                let jsonURL=dir.appendingPathComponent("workspace.json")
+                if let sz=(try? jsonURL.resourceValues(forKeys:[.fileSizeKey]).fileSize),sz>2{
+                    found.append(["id":name,"kind":"v14"])
+                }
+            }else{
+                let dbURL=dir.appendingPathComponent("ConField.sqlite")
+                if let sz=(try? dbURL.resourceValues(forKeys:[.fileSizeKey]).fileSize),sz>0{
+                    found.append(["id":name,"kind":"sqlite"])
+                }
+            }
+        }
+        return found
+    }
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage,replyHandler reply:@escaping(Any?,String?)->Void){
         guard message.frameInfo.isMainFrame,let data=message.body as? [String:Any],let op=data["op"] as? String else{reply(nil,self.tr("Please reopen ConField."));return}
         func ok(_ v:Any){reply(v,nil)}
@@ -265,7 +322,12 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
             let project=data["project"] as? String ?? ""
             func base()throws->URL{try sourceDirectory(project)}
             func file()throws->URL{try asset(data["id"] as? String ?? "",base())}
+            if workspaceBlocked && !["language","root","previewBackup","previewPrevious","discardPreview","activateCopy","workspaces","switchCopy","snapshot","export"].contains(op){
+                throw Issue(blockReason.isEmpty ? "Reopen ConField to use the selected workspace." : blockReason)
+            }
             switch op{
+            case "recycleList","recycleRead","recycleCommit","backupCopy","previewBackup","previewPrevious","discardPreview","activateCopy","workspaces","switchCopy":
+                try recoveryOperation(op,data,reply)
             #if VERIFY
             case "probeFiles" where !phase.isEmpty:
                 let inputs=qa.appendingPathComponent("Samples")
@@ -279,8 +341,56 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 web.showDrop(data["visible"] as? Bool == true);ok(true)
             case "probeCount" where !phase.isEmpty:
                 ok(batch != nil)
+            case "probeMigration" where !phase.isEmpty:
+                ok(try runMigrationSelfTest())
             case "menuTest":ok(NSApp.mainMenu?.items[1].submenu?.title ?? "")
             #endif
+            case "legacyWorkspaces":ok(listLegacyWorkspaces())
+            case "protectedSave":
+                guard !transferActive,let raw=data["raw"] as? String,raw.utf8.count<48_000_000,
+                      let reason=data["reason"] as? String else{throw Issue("Save failed. Check permissions and disk space.")}
+                let backup=try store.checkpoint(reason,files:data["removed"] as? [[String:String]] ?? [],record:data["record"] as? [String:String] ?? [:])
+                #if VERIFY
+                if rejectBatchForTest {rejectBatchForTest=false;throw Issue("Test-only save failure")}
+                #endif
+                try store.save(raw,removing:true);dirty=false;ok(backup)
+            case "importLegacy","commitLegacy":
+                guard !transferActive,batch==nil else{throw Issue("Close the previous app and retry the import.")}
+                let workspace=try LegacyWorkspace(name:data["name"] as? String ?? "",parent:legacyParentURL(),root:root)
+                let token=data["token"] as? String ?? ""
+                let files=data["files"] as? [[String:String]] ?? []
+                let raw=data["raw"] as? String ?? ""
+                transferActive=true
+                io.async{
+                    do{
+                        if op=="importLegacy"{
+                            let payload=try workspace.preview()
+                            DispatchQueue.main.async{self.transferActive=false;ok(payload)}
+                            return
+                        }
+                        guard !raw.isEmpty,raw.utf8.count<48_000_000 else{throw Issue("Save failed. Check permissions and disk space.")}
+                        let job=try workspace.stageFiles(preview:token,files:files)
+                        DispatchQueue.main.async{
+                            defer{self.transferActive=false}
+                            do{
+                                let backup=try self.store.checkpoint("merge")
+                                try job.commit{
+                                    #if VERIFY
+                                    if self.rejectBatchForTest {self.rejectBatchForTest=false;throw Issue("Test-only save failure")}
+                                    #endif
+                                    try self.store.save(raw)
+                                }
+                                self.dirty=false
+                                ok(["backup":backup,"copied":job.pending.count])
+                            }catch{reply(nil,self.tr("Import not committed. Check the workspace and free space, then retry."))}
+                        }
+                    }catch{
+                        DispatchQueue.main.async{
+                            self.transferActive=false
+                            reply(nil,self.tr((error as? Issue)?.message ?? "Import not committed. Check the workspace and free space, then retry."))
+                        }
+                    }
+                }
             case "projectPDF":
                 let source=try file()
                 guard source.pathExtension=="pdf",fm.fileExists(atPath:source.path),
@@ -293,19 +403,16 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                     }
                 }
             case "chooseFiles":chooseFiles();ok(true)
-            case "batchRead","batchCancel","batchCopy","batchCommit":try batchMessage(data,op,reply:reply)
+            case "batchRead","batchTeaching","batchCancel","batchCopy","batchCommit":try batchMessage(data,op,reply:reply)
             case "language":
                 if let lang=data["locale"] as? String,["en","zh-Hans"].contains(lang){
                     try Data(lang.utf8).write(to:languageFile,options:.atomic)
                     language=lang;updateLanguage()
                 }
                 ok(language)
-            case "load":ok(try store.load())
-            case "backup":
-                let prior=try String(contentsOf:root.appendingPathComponent("previous.json"),encoding:.utf8)
-
-                lastBackup=Date()
-                ok(prior)
+            case "load":
+                do{ok(try store.load())}catch{workspaceBlocked=true;throw error}
+            case "blockWrites":workspaceBlocked=true;ok(true)
             case "ready":ready=true;ok(true)
             case "dirty":dirty=true;ok(true)
             case "save":try workspaceSave(data["raw"] as? String ?? "");ok(true)
@@ -340,6 +447,16 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                         }catch{reply(nil,"Index failed. Try again.")}
                     }
                 }
+            case "teachingText":
+                func readMaterial(_ u:URL){
+                    do{ok(try teachingText(u))}
+                    catch{reply(nil,self.tr("Choose a nonempty DOCX, TXT or Markdown file up to 24 MiB."))}
+                }
+                if !phase.isEmpty{readMaterial(qa.appendingPathComponent("Samples/Interview.docx"));return}
+                let panel=NSOpenPanel()
+                panel.title=tr("Import teaching text")
+                panel.allowedContentTypes=["docx","md","txt"].compactMap{UTType(filenameExtension:$0)}
+                panel.beginSheetModal(for:win){value in if value == .OK,let url=panel.url{readMaterial(url)}else{ok(false)}}
             case "readBibliography":
                 func readReferences(_ u:URL) {
                     guard ["json","bib","ris"].contains(u.pathExtension.lowercased()),
@@ -393,9 +510,9 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                 launchMedia(u,data["time"] as? Double ?? 0);ok(true)
             case "stop":movie?.close();player.player=nil;ok(true)
             case "export":
-                guard let ext=data["ext"] as? String,["docx","md","txt","json","bib","ris"].contains(ext),let bytes=Data(base64Encoded:data["body"] as? String ?? ""),!bytes.isEmpty else{throw Issue("Shorten the draft and try again.")}
+                guard let ext=data["ext"] as? String,["docx","md","txt","json","bib","ris","xlsx"].contains(ext),let bytes=Data(base64Encoded:data["body"] as? String ?? ""),!bytes.isEmpty else{throw Issue("Shorten the draft and try again.")}
                 let format=DateFormatter();format.dateFormat="yyyyMMdd";format.timeZone=TimeZone(identifier:"Asia/Shanghai")
-                let name=format.string(from:Date())+"-"+String((data["title"] as? String ?? tr("Draft")).filter{!"/:\n\r".contains($0)}.prefix(44))+"_V1.5.4."+ext
+                let name=format.string(from:Date())+"-"+String((data["title"] as? String ?? tr("Draft")).filter{!"/:\n\r".contains($0)}.prefix(44))+"_V1.6.4."+ext
                 if !phase.isEmpty{try bytes.write(to:qa.appendingPathComponent(name),options:.atomic);ok(true);return}
                 let panel=NSSavePanel();panel.nameFieldStringValue=name;panel.allowedContentTypes=[UTType(filenameExtension:ext) ?? .data]
                 panel.beginSheetModal(for:win){v in
@@ -403,7 +520,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                     do{try bytes.write(to:url,options:.atomic);ok(true)}catch{reply(nil,self.tr("Export failed. Choose a writable folder."))}
                 }
             case "snapshot" where !phase.isEmpty:
-                guard let name=data["name"] as? String,["start","write","source","tools","small","library","catalog","cite","bib","kb","edit","zhlib","pdf","narrowlib","search","mixed","examplebib","chinese","bilingual","drop","result","review","dropSmall","reviewEN","protected","audit","tools151","notes","exports","reading","picker","compact","dense","readSmall","desk152","form152","notes152","linkPDF","edition153","versions153","zoom153","quote153","filter153","page153","draft153","short153","independent154","destination154","results154","repeat154","link154","write154","home154"].contains(name) else{throw Issue("Invalid screenshot name")}
+                guard let name=data["name"] as? String,["start","write","source","tools","small","library","catalog","cite","bib","kb","edit","zhlib","pdf","narrowlib","search","mixed","examplebib","chinese","bilingual","drop","result","review","dropSmall","reviewEN","protected","audit","tools151","notes","exports","reading","picker","compact","dense","readSmall","desk152","form152","notes152","linkPDF","edition153","versions153","zoom153","quote153","filter153","page153","draft153","short153","independent154","destination154","results154","repeat154","link154","write154","home154","courses16","lesson16","materials16","syllabus16","reuse16","newTerm16","teachSmall","teachEN","links16","export16","termSetup16","desk16","teachDark","teachPicker","reuseFlags161","mergeReview","mergeDone","protectedPDF","keepPDF","lessonPairs","safeTitle","cleanSample","home162","orphanNote","pairFix","vault","trash","archiveReview","dialogSave","copyDiff","transferReview","emergency","restored","restorePreview","overlap"].contains(name) else{throw Issue("Invalid screenshot name")}
                 web.pageZoom=max(0.8,min(2,data["zoom"] as? Double ?? 1))
                 win.setContentSize(NSSize(width:data["width"] as? Int ?? 1340,height:data["height"] as? Int ?? 800))
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.35){
@@ -420,4 +537,75 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
             }
         }catch{reply(nil,tr((error as? Issue)?.message ?? "Check file permissions and available disk space, then try again."))}
     }
+
+    #if VERIFY
+    private func runMigrationSelfTest()throws->[String:Any]{
+        // 1. Schema 2 -> 3 migration with backup, profile preservation, and LegacySim/Beta-15 + Independent-14 setup
+        let simParent=try folder(qa.appendingPathComponent("LegacySim"))
+        let betaDir=try folder(simParent.appendingPathComponent("Beta-15"))
+        let db2Path=betaDir.appendingPathComponent("ConField.sqlite").path
+        try? fm.removeItem(atPath:db2Path)
+        var rawDB:OpaquePointer?
+        guard sqlite3_open_v2(db2Path,&rawDB,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,nil)==SQLITE_OK else{throw Issue("Test mode")}
+        let entryID=UUID().uuidString,projID=UUID().uuidString,draftID=UUID().uuidString
+        let setupSQL=[
+            "CREATE TABLE preferences(id INTEGER PRIMARY KEY, body TEXT NOT NULL)",
+            "CREATE TABLE projects(id TEXT PRIMARY KEY, body TEXT NOT NULL, ord INTEGER)",
+            "CREATE TABLE drafts(id TEXT PRIMARY KEY, project TEXT REFERENCES projects(id), body TEXT NOT NULL, ord INTEGER)",
+            "CREATE TABLE entries(id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, revision INTEGER NOT NULL)",
+            "CREATE TABLE revisions(entry TEXT REFERENCES entries(id), n INTEGER, body TEXT NOT NULL, PRIMARY KEY(entry,n))",
+            "CREATE TABLE links(project TEXT REFERENCES projects(id), entry TEXT REFERENCES entries(id), PRIMARY KEY(project,entry))",
+            "CREATE TABLE attachments(id TEXT PRIMARY KEY, entry TEXT REFERENCES entries(id), digest TEXT NOT NULL, body TEXT NOT NULL)",
+            "CREATE VIRTUAL TABLE search_index USING fts5(entry UNINDEXED, attachment UNINDEXED, page UNINDEXED, content, tokenize='unicode61')",
+            "CREATE TABLE profile_fields(field_id TEXT PRIMARY KEY, value TEXT NOT NULL, provenance TEXT NOT NULL, confirmed_at INTEGER NOT NULL)",
+            "INSERT INTO preferences VALUES(1,'{\"active\":\"\",\"schema\":\"confield15\",\"theme\":\"light\"}')",
+            "INSERT INTO entries VALUES('\(entryID)','reference','Migrated V1.5 Book','{\"csl\":{\"id\":\"\(entryID)\",\"title\":\"Migrated V1.5 Book\",\"type\":\"book\"},\"files\":[],\"folder\":\"\",\"id\":\"\(entryID)\",\"kind\":\"reference\",\"related\":\"\",\"search\":\"Migrated V1.5 Book\",\"tags\":\"\",\"title\":\"Migrated V1.5 Book\",\"updated\":1700000000000}',1)",
+            "INSERT INTO revisions VALUES('\(entryID)',1,'{\"id\":\"\(entryID)\",\"kind\":\"reference\",\"title\":\"Migrated V1.5 Book\"}')",
+            "INSERT INTO projects VALUES('\(projID)','{\"favorites\":[],\"id\":\"\(projID)\",\"items\":[],\"name\":\"Legacy 1.5 Project\",\"templates\":[],\"updated\":1700000000000}',0)",
+            "INSERT INTO drafts VALUES('\(draftID)','\(projID)','{\"cursor\":0,\"id\":\"\(draftID)\",\"ops\":[{\"insert\":\"Legacy draft body\\\\n\"}],\"question\":\"\",\"refs\":{},\"title\":\"Legacy Draft\",\"updated\":1700000000000,\"versions\":[]}',0)",
+            "INSERT INTO links VALUES('\(projID)','\(entryID)')",
+            "INSERT INTO profile_fields VALUES('teacher.name','Test Educator','manual',1700000000000)",
+            "PRAGMA user_version=2"
+        ]
+        for s in setupSQL{guard sqlite3_exec(rawDB,s,nil,nil,nil)==SQLITE_OK else{sqlite3_close(rawDB);throw Issue("Test mode")}}
+        sqlite3_close(rawDB)
+
+        // Direct in-place upgrade check on a separate copy
+        let directDir=try folder(qa.appendingPathComponent("MigrateDirect"))
+        let directDB=directDir.appendingPathComponent("ConField.sqlite")
+        try? fm.removeItem(at:directDB)
+        try? fm.removeItem(at:directDir.appendingPathComponent("Backups"))
+        try fm.copyItem(atPath:db2Path,toPath:directDB.path)
+        let upgraded=try LibraryStore(directDir)
+        let loadedJSON=try upgraded.load()
+        let backupFiles=(try? fm.contentsOfDirectory(atPath:directDir.appendingPathComponent("Backups").path)) ?? []
+
+        // Unsupported user_version=99 rejection check
+        let futureDir=try folder(qa.appendingPathComponent("MigrateFuture"))
+        let futurePath=futureDir.appendingPathComponent("ConField.sqlite").path
+        try? fm.removeItem(atPath:futurePath)
+        var fDB:OpaquePointer?
+        guard sqlite3_open_v2(futurePath,&fDB,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,nil)==SQLITE_OK else{throw Issue("Test mode")}
+        _ = sqlite3_exec(fDB,"PRAGMA user_version=99",nil,nil,nil)
+        sqlite3_close(fDB)
+        var rejectedFuture=false
+        do{_ = try LibraryStore(futureDir)}catch{
+            rejectedFuture=((error as? Issue)?.message ?? "").contains("newer version")
+        }
+
+        // Also seed Independent-14/workspace.json for V1.4 import test
+        let v14Dir=try folder(simParent.appendingPathComponent("Independent-14"))
+        let p14=UUID().uuidString,d14=UUID().uuidString
+        let v14JSON="{\"projects\":[{\"id\":\"\(p14)\",\"name\":\"Legacy 1.4 Fieldwork\",\"updated\":1690000000000,\"items\":[],\"docs\":[{\"id\":\"\(d14)\",\"title\":\"V1.4 Observation\",\"question\":\"\",\"ops\":[{\"insert\":\"From V1.4 workspace\\\\n\"}],\"refs\":{},\"versions\":[]}]}]}"
+        try Data(v14JSON.utf8).write(to:v14Dir.appendingPathComponent("workspace.json"),options:.atomic)
+
+        return [
+            "upgradedSchema":loadedJSON.contains("\"schema\":\"confield16\""),
+            "preservedEntry":loadedJSON.contains("Migrated V1.5 Book"),
+            "preservedProfile":loadedJSON.contains("Test Educator"),
+            "backupsCreated":backupFiles.filter{$0.hasSuffix(".sqlite")}.count,
+            "rejectedFutureVersion":rejectedFuture
+        ]
+    }
+    #endif
 }

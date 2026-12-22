@@ -63,7 +63,7 @@ async function switchLanguage(next){
  }
  nav();topBar()
  if(!$('#reader').hidden){if(reading)renderReading();else await openPicker(false)}
- document.title='ConField 1.5.4 · '+(project?workspaceName(project):bi('Home','工作台'))
+ document.title='ConField 1.6.4 · '+(teachingOn?teachLabel():project?workspaceName(project):bi('Home','工作台'))
  if(!$('#reader').hidden)return
  if(paper&&caret.length)returnToText()
  else $('#language').focus({preventScroll:true})

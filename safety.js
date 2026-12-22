@@ -137,3 +137,4 @@ async function commitEntry(e){
   else{shelf.id=e.id;await catalog()}
  }finally{form.inert=false;buttons.forEach(b=>b.disabled=false);importing=false}
 }
+

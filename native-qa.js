@@ -5,6 +5,12 @@ const snap=async(name,width=1340)=>{
  const overflow=$$('#workspace,#main,#side,article,.format13,dialog,header,footer').filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+2)
  check(!overflow.length,'overflow '+name+overflow.map(x=>x.tagName))
 }
+if(phase==='resumeCourse'){
+ check(teachingOn&&currentClass().t.name==='2027 春'&&currentClass().l.week===3,'restore active class and selected session')
+ check($('#plan-topic').value==='观察单位与记录方法'&&$$('.session16').length===14,'restore UI from the saved model')
+ await flush()
+ return 'ok'
+}
 if(phase==='reopen'){
  check(isChinese()&&$('#language').value==='zh-Hans','language did not persist')
  check(await call('menuTest')==='文件','native menu after restart')
@@ -30,6 +36,7 @@ if(phase==='reopen'){
  await testReading(phase,check,snap)
  await testIntegrity(phase,check,snap)
  await testPersonal(phase,check,snap)
+ await testTeaching(phase,check,snap)
  await flush()
  return 'ok'
 }
@@ -82,6 +89,7 @@ await testSafety(phase,check,snap)
 await testReading(phase,check,snap)
 await testIntegrity(phase,check,snap)
 await testPersonal(phase,check,snap)
+await testTeaching(phase,check,snap)
 actions.projects();createProject('Independent test')
 await actions.import()
 check(project.items.length===8,'import '+project.items.length)

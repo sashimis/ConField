@@ -101,7 +101,7 @@ final class ImportBatch {
 
 extension ConField {
     func receiveFiles(_ urls:[URL],localPDFName:String?=nil) -> Bool {
-        guard ready, !closing, batch == nil, !urls.isEmpty else { return false }
+        guard ready, !workspaceBlocked, !closing, !transferActive, batch == nil, !urls.isEmpty else { return false }
         guard urls.count <= 100 else {
             web.evaluateJavaScript("dropLimit()")
             return false
@@ -141,6 +141,9 @@ extension ConField {
             #endif
             try workspaceSave(data["raw"] as? String ?? "")
             job.staged.removeAll();batch=nil;reply(true,nil)
+        case "batchTeaching":
+            let u=try job.take(index,bibliography:false)
+            reply(try teachingText(u),nil)
         case "batchRead":
             let u=try job.take(index,bibliography:true)
             guard let raw=try? String(contentsOf:u,encoding:.utf8),raw.utf8.count<=8_000_000 else{throw Issue("Choose a UTF-8 bibliography under 8 MB.")}

@@ -1,0 +1,160 @@
+/* Keep the course selector and current lesson within the teaching workspace. */
+.teaching16 #home{padding:0;overscroll-behavior:contain}
+.teaching16 #top{padding-inline:20px}
+.teaching16 #top .language{margin-right:5px}
+.teaching16 #side nav .railHead{border-color:var(--line)}
+.tone16{color:var(--pine);background:var(--tint)}
+.danger16,.warn16{color:var(--warn)}
+.noCourse16{margin:12dvh auto;max-width:630px;padding:28px;display:grid;gap:17px}
+.noCourse16 svg{color:var(--pine)}
+.noCourse16 .primary svg{color:inherit}
+.noCourse16 .row,.courseForm16 .row,#pick16 .row{flex-wrap:wrap}
+.course16{height:100%;min-height:460px;display:flex;flex-direction:column;overflow-wrap:anywhere;max-width:1700px;margin:auto}
+.courseHead16,.className16>div,.termActions16,.tabs16,.summary16,.sessionHead16,.planBar16,.sectionTitle16,.resourceTools16,.weight16,.tools16,.locked16{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.courseHead16{padding:18px 26px 12px;gap:12px 18px;justify-content:space-between;flex:none}
+.className16{min-width:0;flex:1 1 260px;max-height:15dvh;overflow:auto}
+.className16>div{flex-wrap:nowrap}
+.className16 h1{font-size:1.38rem;line-height:1.4}
+.className16 .icon{color:var(--muted)}
+.className16 small{display:block;margin-top:3px}
+.termActions16 select,.planBar16 select,.courseSelect16{background:var(--paper);font-size:.88rem;padding:7px 10px;max-width:258px;min-height:36px}
+.termActions16 .icon{color:var(--pine)}
+.termActions16 button{font-size:.89rem}
+.courseSelect16{display:none}
+.tabs16{gap:6px;border-bottom:1px solid var(--line);padding-inline:20px}
+.tabs16 button{padding:10px 12px;gap:7px;color:var(--muted);font-size:.92rem;border:0;border-radius:0;border-bottom:3px solid transparent}
+.tabs16 button[aria-pressed=true]{color:var(--pine);background:transparent;border-bottom-color:var(--pine)}
+.locked16{padding:6px 24px;background:var(--warm);color:var(--warn)}
+.locked16 button{margin-inline-start:auto}
+#courseBody,.calendar16{flex:1;min-height:0;display:flex;flex-direction:column}
+.summary16{gap:8px 18px;font-size:.87rem;padding:8px 26px;min-height:54px;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);color:var(--muted)}
+.summary16 b,.summary16 svg,.summary16 button,.sectionTitle16 button,.planBar16 button{color:var(--pine)}
+#split16{display:grid;grid-template-columns:minmax(300px,42%) minmax(0,1fr);flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+#sessionList,#plan16,.outline16,.resource16{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:12px}
+#sessionList{position:relative;background:var(--rail);padding:8px;border-inline-end:1px solid var(--line)}
+.session16{width:100%;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;text-align:start;padding:13px 10px;border-radius:3px;border-bottom:1px solid var(--line);min-height:74px}
+.session16[aria-pressed=true]{box-shadow:inset 3px 0 var(--pine)}
+.week16{color:var(--muted);font-size:.84rem;font-variant-numeric:tabular-nums}
+.sessionText16 small{display:block;font-size:.8rem;margin-top:4px;font-weight:400}
+.sessionText16 b{font-size:.94rem;font-weight:570}
+.lessonBadge16{font-size:.78rem;display:flex;align-items:center;color:var(--muted);gap:4px}
+.session16[data-state=done] .lessonBadge16{color:var(--pine)}
+.session16[data-state=off] .lessonBadge16{color:var(--warn)}
+#plan16{padding:0 26px 48px;outline-offset:-3px!important;scroll-padding-top:80px}
+.sessionHead16{position:sticky;top:0;z-index:2;background:var(--paper);color:var(--pine);padding-block:10px;border-bottom:1px solid var(--line)}
+.sessionHead16 b{flex:1;min-width:130px;font-size:.88rem}
+#plan16{scroll-margin-block:6px}
+.listButton16{display:none}
+.planBar16,.sectionTitle16{padding:14px 0 10px}
+.planBar16 h2,.sectionTitle16 h2{font-size:1.06rem}
+.sectionTitle16 h3{font-size:.94rem;margin:0}
+.editBlock16{border:0;padding:0;min-width:0;margin:0;display:grid;gap:13px}
+.editBlock16 label,.courseForm16 label,.component16 label,#pick16 label{font-size:.87rem;color:var(--muted);min-width:0}
+.editBlock16 input,.editBlock16 textarea,.courseForm16 input,.courseForm16 textarea,.component16 input,#pick16 select{font-size:.95rem;color:var(--ink);line-height:1.55}
+.editBlock16 input,.editBlock16 textarea{padding:8px 10px;border-color:var(--edge)}
+.editBlock16 textarea{min-height:68px}
+#plan-topic{font-weight:570}
+#plan-reflection{background:var(--rail)}
+.outline16{display:grid;grid-template-columns:minmax(0,1.36fr) minmax(270px,1fr);gap:32px;padding:10px 28px 45px}
+.outline16>div,.rubric16{min-width:0}
+.rubric16{padding-inline-start:22px;border-inline-start:1px solid var(--line)}
+.weight16{padding:13px 5px;border-bottom:1px solid var(--line);justify-content:space-between}
+.weight16 b{color:var(--pine);font-variant-numeric:tabular-nums}
+.total16{background:var(--rail);padding-inline:10px}
+.resource16{padding:8px 30px 42px}
+.linked16{display:flex;gap:11px;flex-wrap:wrap;align-items:center;padding:13px 4px;border-bottom:1px solid var(--line)}
+.linkText16{flex:1 1 150px;min-width:0}
+.linkText16 small{margin-top:3px;display:block}
+.tools16{margin-inline-start:auto;gap:3px}
+.tools16 button{font-size:.81rem}
+.linked16>svg,.tools16 .icon,.resourceTools16 button{color:var(--pine)}
+.resourceTools16{padding-block:20px}
+.resourceTools16 button{background:var(--well)}
+.two16,.three16,.component16{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;min-width:0}
+.three16{grid-template-columns:repeat(3,minmax(0,1fr))}
+.two16 select,.three16 select,#schedule16 select{width:100%;margin-top:5px}
+.check16{display:flex;align-items:center;gap:10px}
+.copy16{padding:14px;background:var(--rail);border-left:3px solid var(--pine);overflow-wrap:anywhere}
+.copy16 .two16{margin:10px 0}
+.copy16 .caption{margin-bottom:7px}
+#copyPreview16{color:var(--pine);font-size:.85rem}
+.flagBox16{margin-top:10px;padding:10px 12px;background:var(--paper);border:1px solid var(--line);border-radius:5px;display:grid;gap:6px;font-size:.86rem}
+.flagBox16>b{color:var(--warn);font-size:.85rem}
+.component16{grid-template-columns:minmax(0,1fr) 115px 36px;gap:10px;margin-bottom:8px}
+.search16{display:flex;align-items:center;gap:10px}
+#choices16{max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+#choices16 label{display:flex;gap:13px;padding:10px;align-items:center;cursor:pointer;border-bottom:1px solid var(--line)}
+#choices16 label b{color:var(--ink)}
+#choices16 label small{display:block;margin-top:3px}
+#choices16 label:has(input:checked){background:var(--tint)}
+.previewText16{white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
+#pickCount16{font-size:.84rem}
+@media(max-width:1120px){
+ .courseHead16{padding:12px 18px}
+ .tabs16{padding-inline:10px}
+ .summary16{padding:6px 18px}
+ #plan16{padding-inline:16px}
+ .session16{grid-template-columns:53px minmax(0,1fr) auto;gap:6px}
+}
+@media(max-width:1000px){
+ .courseSelect16{display:block}
+ .termActions16 select{max-width:215px}
+}
+@media(max-width:940px){
+ .course16{min-height:500px}
+ #split16{display:block;overflow:hidden}
+ #sessionList,#plan16{height:100%}
+ .course16:not(.lessonOpen) #plan16,.lessonOpen #sessionList{display:none}
+ .listButton16{display:flex;gap:4px;color:var(--pine);padding-inline:4px}
+ .outline16{display:block;padding:8px 20px 40px}
+ .rubric16{border:0;padding:0}
+ .className16{flex-basis:100%}
+ .className16 h1{font-size:1.21rem}
+ .summary16{gap:8px}
+ .session16{min-height:60px}
+}
+@media(max-width:660px){
+ .teaching16 #top{padding:5px 9px}
+ .teaching16 #top #status{order:2;flex-basis:auto}
+ .course16{height:auto;min-height:0}
+ .termActions16{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;width:100%;gap:6px}
+ .termActions16 select{max-width:100%;width:100%}
+ .termActions16 .tone16{grid-column:1/-1;justify-self:start}
+ .tabs16{gap:3px;padding-inline:6px}
+ .tabs16 button{font-size:.84rem;padding:7px}
+ .tabs16 svg{display:none}
+ .session16{grid-template-columns:54px minmax(0,1fr) auto}
+ .lessonBadge16{display:grid;justify-items:center}
+ #courseBody,.calendar16{display:block}
+ #plan16,#sessionList,.outline16,.resource16{height:auto;overflow:visible}
+ #split16{overflow:visible}
+ .two16,.three16{grid-template-columns:1fr}
+ .copy16 .two16{gap:5px}
+ .sessionHead16{position:static}
+ .lessonOpen .summary16{display:none}
+ .resource16{padding-inline:15px}
+ .component16{grid-template-columns:minmax(0,1fr) 86px 36px;gap:4px}
+ .planBar16{gap:4px}
+ .noCourse16{margin:5dvh auto;padding:20px}
+ .teaching16 #home{scroll-padding-top:12px}
+}
+@media(max-height:550px){
+ .course16{height:auto;min-height:0}
+ #split16{overflow:visible}
+ #sessionList,#plan16,.outline16,.resource16{height:auto;overflow:visible}
+ #courseBody,.calendar16{display:block}
+ .sessionHead16{position:static}
+ .teaching16 #top{padding-block:4px;min-height:40px}
+ .teaching16 #top .language svg{display:none}
+ .teaching16 #top #status{flex-basis:auto}
+ .className16{max-height:none}
+}
+@media(max-width:940px) and (max-height:550px){
+ .lessonOpen .courseHead16{padding:6px 14px}
+ .lessonOpen .className16 h1{font-size:1rem}
+ .lessonOpen .termActions16,.lessonOpen .tabs16,.lessonOpen .summary16,.lessonOpen .className16 small,.lessonOpen .className16 .icon{display:none}
+}
+.dateWrap16{display:block;position:relative}
+.dateWrap16 .emptyDate16:not(:focus){color:transparent}
+.dateWrap16 .emptyDate16:not(:focus)+span{display:block;position:absolute;inset:2px 30px 2px 3px;background:var(--paper);padding:8px;color:var(--muted);pointer-events:none}
+.dateWrap16 span{display:none}

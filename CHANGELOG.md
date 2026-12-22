@@ -1,5 +1,29 @@
 # ConField changelog
 
+## v1.6.4-preview.1 · Local teacher daily-use candidate
+
+- Review migration conflicts and dependencies. Select teacher profile fields explicitly. Older writers are blocked after the schema 5 upgrade.
+- Keep per-session hours and self-authored readings on reuse, flag schedule overlaps and freeze course details at closure.
+- Label recovered workspaces and allow deliberate discard of unsubmitted teaching forms.
+
+## v1.6.3-preview.1 · Local recovery preview
+
+- Block writes on an inconsistent workspace. Recover verified backups and previous copies in a separate directory.
+- Add a verified portable backup, item recovery, emergency export and recoverable teaching forms. Guard redo and blank template fields.
+
+## v1.6.2-preview.1 · Local data safety preview
+
+- Preview and verify workspace merges, including independent draft materials, pins, unfinished notes, entry edits, reading positions and version citations. Protect existing copies and undo file moves on failed transactions.
+- Snapshot protected operations, preserve note text on PDF removal, and block removal for current and historical citations. Create a writable draft on import into an empty independent collection.
+- Check resource titles and folders, keep edited sample records, and handle multiple sessions per week without inventing times. Repeat the course and column headings on calendar printouts.
+
+## v1.6.1-preview.1 · Local convergence: stable workspace, safe reuse and teaching delivery records
+
+- Unify the daily local workspace at `~/Library/Application Support/ConField/Workspace/` (`org.confield.desktop`), with automatic pre-migration backups (`Backups/`) and SQLite schema `1/2 → 3` upgrade plus read-only copy import from `Beta-15`, `Preview-15`, `Preview-16` and `Independent-14`.
+- Reconcile all `v1.5.4-beta.1` public compliance and documentation updates, bundling `Contents/Resources/citeproc_commonjs.js` under the CPAL-1.0 option.
+- Replace silent whole-field blanking in cross-term reuse and library publishing with accurate date/identifier detection and per-field confirmation, preserving chapter ranges, page ranges, group sizes, year spans and grading weights.
+- Focus the teaching workspace on recording actual teaching delivery (dates, rooms, sessions, status, after-class notes and linked materials) without over-constraining registrar schedules, and add archiving/deletion for courses, terms, drafts and PDF attachments with SQLite delete synchronization.
+
 ## v1.5.4-beta.1 · Read and write without a project
 
 - Start with a personal library, page notes or independent drafts. Resume reading and recover unfinished notes.

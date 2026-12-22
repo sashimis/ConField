@@ -32,7 +32,7 @@ function catalog(mode){
  show(bi('Personal library','个人知识库'),
   '<div class="kbTop"><div class="search15">'+ico('Search')+'<input type="search" id="query15" aria-label="'+bi('Search library','检索知识库')+'" placeholder="'+bi('Title, author, tag, note or PDF text','题名、作者、标签、笔记或 PDF 正文')+'" value="'+esc(shelf.q)+'"></div>'+
   btn('chooseFiles',bi('Import files','导入文件'),'FolderInput','pickFiles')+icon('bibImport','Import',bi('Import references','导入题录'))+icon('bibExport','Download',bi('Export references','导出题录'))+btn('entry:note',bi('New note','新建笔记'),'NotebookPen')+btn('entry:reference',bi('Add reference','新增文献'),'Plus','primary')+'</div>'+
-  '<div class="kbBody"><nav class="kbTabs" aria-label="'+bi('Library sections','知识库分类')+'">'+navItems+btn('profile15',bi('Teacher profile','教师档案'),'UserRound')+'</nav>'+
+  '<div class="kbBody"><nav class="kbTabs" aria-label="'+bi('Library sections','知识库分类')+'">'+navItems+btn('profile15',bi('Teacher profile','教师档案'),'UserRound')+btn('openLegacyImport',bi('Import workspace','导入旧工作区'),'Database')+'</nav>'+
   '<div class="kbList">'+recoveryList()+'<div class="sortRow"><div id="matches" role="status"></div>'+readingSelect+'<select aria-label="'+bi('Sort','排序')+'" id="sortRefs">'+Object.entries(sort).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></div><div id="hits"></div></div>'+
   '<div id="detail15" tabindex="0" role="region" aria-label="'+bi('Details','详情')+'"></div></div>','kb')
  $('#sortRefs').value=shelf.sort||'recent'
@@ -123,12 +123,13 @@ function detailEntry(e){
  dest.innerHTML=back+'<div class="row entryType">'+ico(glyph(e.kind))+'<b>'+esc(ref)+'</b><span class="grow"></span>'+icon('favorite15:'+e.id,e.star?'StarOff':'Star',e.star?tr('Remove from favorites'):tr('Add to favorites'))+icon('revisions:'+e.id,'History',tr('Version history'))+icon('hide15:'+e.id,e.archived?'ArchiveRestore':'Archive',e.archived?bi('Restore','恢复'):bi('Archive','归档'))+'</div><h3>'+esc(e.title)+'</h3>'+
  '<div class="entryTags">'+(e.folder?btn('group15:folder',e.folder,'Folder'):'')+tags(e.tags).map((t,j)=>btn('group15:'+j,t,'Tag')).join('')+'</div>'+
  '<div class="row entryActions">'+btn('readEntry:'+e.id,project?bi('Read alongside','并排研读'):bi('Read','开始研读'),project?'PanelRightOpen':'BookOpen',project?'':'primary')+(project&&c?btn('cite15:'+e.id,bi('Cite','引用到正文'),'Quote','primary'):'')+(project?btn('pin15:'+e.id,isPinned(e)?bi('Unpin','取消固定'):(project.personal?bi('Pin to writing','固定到独立文稿'):bi('Pin to project','固定到项目')),'Pin'):'')+btn('edit15:'+e.id,bi('Edit','编辑'),'Pencil')+btn('attach15:'+e.id,bi('Attach PDF','添加 PDF'),'Paperclip')+'</div>'+
+ teachingUses(e)+
  (link?'<details open><summary>'+bi('PDF results','PDF 检索结果')+' · '+link.results.length+'</summary><div class="pdfHits">'+link.results.map(r=>btn('page15:'+e.id+':'+r.file+':'+r.page,(e.files.find(f=>f.id===r.file)?.name||'PDF')+' · '+bi('Page ','页 ')+r.page+'   '+r.snippet,'Search','wide')).join('')+'</div></details>':'')+
  '<dl>'+properties.filter(([,v])=>v).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>'+
  (c?'<h4>'+bi('Reference preview','著录预览')+'</h4><p class="formatted" id="entryPreview"></p>':'')+
  (e.body?'<h4>'+bi('Notes','笔记')+'</h4><p class="note15">'+esc(e.body)+'</p>':'')+
  (c?.abstract?'<details><summary>'+bi('Abstract','摘要')+'</summary><p>'+esc(c.abstract)+'</p></details>':'')+
- e.files.map(f=>'<div class="row attachRow">'+btn('page15:'+e.id+':'+f.id+':1',f.name,'FileText')+icon('index15:'+e.id+':'+f.id,'RefreshCw',bi('Rebuild text index','重新索引'))+'</div><small>'+esc(f.status||bi('Not indexed','未索引'))+'</small>').join('')+
+ e.files.map(f=>'<div class="row attachRow">'+btn('page15:'+e.id+':'+f.id+':1',f.name,'FileText')+icon('index15:'+e.id+':'+f.id,'RefreshCw',bi('Rebuild text index','重新索引'))+icon('askRemoveAttach15:'+e.id+':'+f.id,'Trash2',bi('Remove attachment','移除附件'))+'</div><small>'+esc(f.status||bi('Not indexed','未索引'))+'</small>').join('')+
  '<h4>'+bi('Related entries','关联条目')+'</h4>'+related.map(i=>btn('related15:'+i.id,i.title,glyph(i.kind),'wide')).join('')+btn('annotate15:'+e.id,bi('Add linked note','新增关联笔记'),'Plus')+
  '<h4>'+bi('Projects','关联项目')+'</h4><p>'+esc(projects.map(workspaceName).join(' · ')||bi('Not used in a project yet','尚未关联项目'))+'</p>'
  if(c)try{$('#entryPreview').textContent=renderCitations([{entry:e,ref:{}}],paper?.style||'gb').lines[0]}catch{$('#entryPreview').textContent=bi('Check the bibliographic fields.','请检查题录字段。')}
@@ -157,6 +158,7 @@ function entryForm(){
  if(!val('entryTitle'))return invalidField('entryTitle',bi('Enter a title.','请填写题名。'))
  Object.assign(e,{title:val('entryTitle'),folder:val('folder15'),tags:val('tags15'),related:val('relation15'),body:val('note15'),updated:Date.now()})
  if(e.origin&&e.related!==e.origin.entry)delete e.origin
+ if(e.teachingPattern&&(editing.body!==e.body||val('kind15')!=='teaching'))delete e.teachingPattern
  if(e.csl){
   const c=e.csl
   e.reading=val('reading15')

@@ -37,6 +37,15 @@ async function reviewFiles(token,rows){
   return false
  }
  const fromLibrary=modal.open&&modal.classList.contains('kb')
+ if(teachingOn&&!modal.open&&$('#reader').hidden&&currentClass().t&&rows.length===1&&!rows[0].error&&['docx','txt','md'].includes(rows[0].ext)){
+  importing=true
+  try{
+   const data=await call('batchTeaching',{token,index:rows[0].index})
+   await actions.importTeaching(data)
+  }catch(e){fail(e.message)}
+  finally{await call('batchCancel',{token}).catch(()=>{});importing=false}
+  return false
+ }
  const fromSources=modal.open&&modal.classList.contains('library-dialog')
  const citing=modal.classList.contains('citing')
  const active=fromLibrary?getEntry(shelf.id):null
@@ -196,6 +205,10 @@ function batchPlan(job){
    dest={id:uid(),name,items:[],docs:[fresh()],updated:Date.now(),favorites:[],templates:[]}
    created=true
   }else throw Error(bi('Choose a project.','请选择项目。'))
+  if(dest.personal&&!dest.docs.length){
+   const doc=fresh(bi('Draft 1','文稿 1'))
+   dest.docs=[doc];dest.active=doc.id
+  }
  }
  return {dest,created,files,edits,group:$('#batchGroup').value.trim()}
 }

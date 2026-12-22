@@ -29,7 +29,7 @@ async function test(){
     const bad=[...document.querySelectorAll('body,#workspace,#top,#main,#side,article,#format,.format13,.homeBody,dialog,footer,.viewer,.libraryBar')].filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+2).map(e=>e.id||e.className||e.tagName)
     const issues=axe?(await window.axe.run()).violations.map(v=>[v.id,v.nodes.slice(0,3).map(n=>n.target.join(' '))]):[]
     const focus=document.activeElement
-    return {view,width:innerWidth,bad,issues,focus:focus.tagName,outline:getComputedStyle(focus).outline}
+    return {view,axeChecked:axe,width:innerWidth,bad,issues,focus:focus.tagName,outline:getComputedStyle(focus).outline}
    },{view,axe})
    results.push(stats)
    if(stats.bad.length||stats.issues.length)console.log(view,stats.width,JSON.stringify([stats.bad,stats.issues]))
