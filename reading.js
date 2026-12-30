@@ -260,7 +260,8 @@ async function loadPage(s){
  s.ready=false
  frame.textContent=tr('Loading page…')
  try{
-  const data=await call('preview',{project:s.id,id:s.file,page:s.physical})
+  const fileObj=getEntry(s.id)?.files.find(f=>f.id===s.file)
+  const data=await call('preview',{project:s.id,id:s.file,page:s.physical,...(fileObj?.external_path?{externalPath:fileObj.external_path}:{})})
   if(reading!==s||!frame.isConnected)return
   s.total=data.total
   $('#pageTotal').textContent='/ '+s.total

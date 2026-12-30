@@ -29,12 +29,25 @@ private func liveFiles(_ raw:String)throws->[String:String]{
             for item in list {
                 guard let key=item["id"] as? String else{throw invalidCopy}
                 if field=="items",UUID(uuidString:key) != nil,item["digest"]==nil,item["text"] is String{continue}
+                if (item["storage_mode"] as? String)=="external_zotero"{continue}
                 guard let digest=item["digest"] as? String,!digest.isEmpty else{throw missingCopy}
                 files["Sources/"+owner+"/"+key]=digest
             }
         }
     }
     return files
+}
+private func externalFiles(_ raw:String)->[[String:String]]{
+    guard let obj=try? JSONSerialization.jsonObject(with:Data(raw.utf8)) as? Row,
+          let entries=obj["entries"] as? [Row] else{return []}
+    var out=[[String:String]]()
+    for row in entries{
+        guard let owner=row["id"] as? String,let list=row["files"] as? [Row] else{continue}
+        for item in list where (item["storage_mode"] as? String)=="external_zotero"{
+            out.append(["entry":owner,"id":item["id"] as? String ?? "","name":item["name"] as? String ?? "","zotero_key":item["zotero_key"] as? String ?? ""])
+        }
+    }
+    return out
 }
 private func sourceURL(_ root:URL,_ path:String)throws->URL{
     let parts=path.components(separatedBy:"/")
@@ -112,7 +125,9 @@ struct RecoveryVault {
             try copyChecked(sourceURL(root,key),sourceURL(stage,key),digest)
         }
         hashes[dbFile]=try transfer(stage.appendingPathComponent(dbFile))
-        let manifest:Row=["format":"ConField-1","files":hashes,"time":Date().timeIntervalSince1970]
+        var manifest:Row=["format":"ConField-1","files":hashes,"time":Date().timeIntervalSince1970]
+        let extRefs=externalFiles(raw)
+        if !extRefs.isEmpty{manifest["externalRefs"]=extRefs}
         let stamp=stage.appendingPathComponent(stampFile)
         try JSONSerialization.data(withJSONObject:manifest,options:.sortedKeys).write(to:stamp,options:.atomic)
         guard (try readRow(stamp))["files"] as? [String:String]==hashes else{throw invalidCopy}

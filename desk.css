@@ -1,6 +1,6 @@
 *{box-sizing:border-box;letter-spacing:0}
-:root{color-scheme:light;--paper:#fff;--rail:#f3f7f6;--well:#eef2f2;--ink:#192922;--muted:#50635e;--pine:#14624e;--on:#fff;--line:#dce6e2;--edge:#70847e;--tint:#ddefe7;--focus:#0c6ad5;--warn:#9b3428;--warm:#fff0da;--blue:#245f91;--shadow:0 10px 40px #112f2929}
-:root[data-theme=dark]{color-scheme:dark;--paper:#15201f;--rail:#192926;--well:#233532;--ink:#f0f6f4;--muted:#bacbc7;--pine:#92dfc5;--on:#102720;--line:#374d47;--edge:#91a49d;--tint:#244a40;--focus:#74bbff;--warn:#ffa697;--warm:#413222;--blue:#a7d4fa}
+:root{color-scheme:light;--paper:#fff;--rail:#f3f7f6;--home-bg:#f4f6f8;--well:#eef2f2;--ink:#192922;--muted:#50635e;--pine:#14624e;--on:#fff;--line:#dce6e2;--edge:#70847e;--tint:#ddefe7;--focus:#0c6ad5;--warn:#9b3428;--warm:#fff0da;--blue:#245f91;--shadow:0 10px 40px #112f2929}
+:root[data-theme=dark]{color-scheme:dark;--paper:#15201f;--rail:#192926;--home-bg:#15201f;--well:#233532;--ink:#f0f6f4;--muted:#bacbc7;--pine:#92dfc5;--on:#102720;--line:#374d47;--edge:#91a49d;--tint:#244a40;--focus:#74bbff;--warn:#ffa697;--warm:#413222;--blue:#a7d4fa}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC",sans-serif}
 body{display:flex;flex-direction:column;font-size:.93rem}
 h1,h2,p{margin:0}h1{font-size:1.65rem}h2{font-size:1.12rem}h1,h2{line-height:1.35;font-weight:630}
@@ -28,7 +28,9 @@ header,footer{border-block-end:1px solid var(--line);padding:10px 22px;flex:none
 footer{border-block-end:0;border-block-start:1px solid var(--line);padding-block:6px;flex-wrap:wrap}
 header>h2{flex:1}
 #workspace{display:grid;grid-template-columns:235px minmax(0,1fr);flex:1;min-height:0}
-#side{background:var(--rail);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding-inline:13px}
+#side{background:#15282a;color:#f1f5f9;--ink:#f1f5f9;--muted:#b8c8c5;--pine:#8ce2c5;--tint:#234144;--well:#1e383b;--line:#274447;border-inline-end:1px solid #274447;display:flex;flex-direction:column;min-height:0;padding-inline:13px}
+#home{background:var(--home-bg)}
+.projectRow{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:8px}
 .brand{font-size:1.22rem;font-weight:650;height:76px;padding-inline:8px;gap:8px;white-space:nowrap}
 .brand b{font-weight:600;font-size:1rem;color:var(--pine)}
 .brand svg,.current svg,.mark,button.linkbtn,footer button{color:var(--pine)}

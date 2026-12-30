@@ -6,7 +6,7 @@ const {createHash,randomUUID}=require('node:crypto')
 const assert=require('node:assert/strict')
 const hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex')
 const dbName='ConField.sqlite'
-const source=path.join(out,'ConField164-QA.app')
+const source=path.join(out,'ConField170-QA.app')
 const suite=fs.mkdtempSync(path.join(out,'safety-'))
 const results=[]
 function readDB(f,fn){
@@ -128,7 +128,7 @@ async function scenario(mode){
   }
   const res=execFileSync(path.join(app,'Contents/MacOS/ConField'),['--confield-test',phase],{encoding:'utf8',timeout:55000})
   assert(res.includes('success(ok)'),res)
-  const f=fs.readdirSync(home).find(x=>x.endsWith('-probe-'+phase+'_V1.6.4.json'))
+  const f=fs.readdirSync(home).find(x=>x.endsWith('-probe-'+phase+'_V1.7.0.json'))
   const run=JSON.parse(fs.readFileSync(path.join(home,f)))
   suiteResults.push(run)
   assert.equal(run.error,undefined)
@@ -136,7 +136,7 @@ async function scenario(mode){
  assert.deepEqual(fingerprints(legacy),before)
  const root=mode==='pdf'?path.join(home,'after-delete'):target
  const after=counts(path.join(root,dbName))
- assert.equal(after.integrity,'ok');assert.equal(after.fk,0);assert.equal(after.version,5)
+ assert.equal(after.integrity,'ok');assert.equal(after.fk,0);assert.equal(after.version,6)
  const copied=files(path.join(root,'Sources')),backups=mode==='noBackup'?[]:files(path.join(root,'Backups'))
  if(mode==='noBackup')assert.equal(fs.readFileSync(path.join(target,'Backups'),'utf8'),'Not a directory')
  if(['empty','populated','preview15'].includes(mode)){

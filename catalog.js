@@ -120,16 +120,19 @@ function detailEntry(e){
  const projects=linkedProjects(e),related=state.entries.filter(i=>i.related===e.id||i.id===e.related)
  const link=shelf.hits.get(e.id)
  const properties=c?[[bi('Reading status','阅读状态'),readingLabels()[e.reading||'new']],[bi('Author','作者'),people(c.author)],[bi('Year','年份'),year(c)],[bi('Journal / book','期刊／书名'),c['container-title']],[bi('Publisher','出版信息'),[c['publisher-place'],c.publisher].filter(Boolean).join(': ')],[bi('Edition','版次'),c.edition],[bi('Translator','译者'),people(c.translator)],[bi('Vol. / issue','卷期'),[c.volume,c.issue].filter(Boolean).join(' / ')],[bi('Pages','起止页'),c.page],['DOI',c.DOI],['ISBN',c.ISBN],['URL',c.URL]]:[[bi('Source','来源'),e.issuer],[bi('Date / term','日期／学期'),e.date]]
+ const zb=(state.externalBindings||[]).find(b=>b.provider==='zotero'&&b.entry_id===e.id)
+ const ob=(state.externalBindings||[]).find(b=>b.provider==='obsidian'&&b.entry_id===e.id)
+ const extLinks=(zb?btn('openZotero:'+zb.remote_key,'Zotero','ExternalLink'):'')+(ob?btn('openObsidian:'+ob.remote_key,'Obsidian','ExternalLink'):'')
  dest.innerHTML=back+'<div class="row entryType">'+ico(glyph(e.kind))+'<b>'+esc(ref)+'</b><span class="grow"></span>'+icon('favorite15:'+e.id,e.star?'StarOff':'Star',e.star?tr('Remove from favorites'):tr('Add to favorites'))+icon('revisions:'+e.id,'History',tr('Version history'))+icon('hide15:'+e.id,e.archived?'ArchiveRestore':'Archive',e.archived?bi('Restore','恢复'):bi('Archive','归档'))+'</div><h3>'+esc(e.title)+'</h3>'+
  '<div class="entryTags">'+(e.folder?btn('group15:folder',e.folder,'Folder'):'')+tags(e.tags).map((t,j)=>btn('group15:'+j,t,'Tag')).join('')+'</div>'+
- '<div class="row entryActions">'+btn('readEntry:'+e.id,project?bi('Read alongside','并排研读'):bi('Read','开始研读'),project?'PanelRightOpen':'BookOpen',project?'':'primary')+(project&&c?btn('cite15:'+e.id,bi('Cite','引用到正文'),'Quote','primary'):'')+(project?btn('pin15:'+e.id,isPinned(e)?bi('Unpin','取消固定'):(project.personal?bi('Pin to writing','固定到独立文稿'):bi('Pin to project','固定到项目')),'Pin'):'')+btn('edit15:'+e.id,bi('Edit','编辑'),'Pencil')+btn('attach15:'+e.id,bi('Attach PDF','添加 PDF'),'Paperclip')+'</div>'+
+ '<div class="row entryActions">'+btn('readEntry:'+e.id,project?bi('Read alongside','并排研读'):bi('Read','开始研读'),project?'PanelRightOpen':'BookOpen',project?'':'primary')+(project&&c?btn('cite15:'+e.id,bi('Cite','引用到正文'),'Quote','primary'):'')+(project?btn('pin15:'+e.id,isPinned(e)?bi('Unpin','取消固定'):(project.personal?bi('Pin to writing','固定到独立文稿'):bi('Pin to project','固定到项目')),'Pin'):'')+btn('edit15:'+e.id,bi('Edit','编辑'),'Pencil')+btn('attach15:'+e.id,bi('Attach PDF','添加 PDF'),'Paperclip')+extLinks+'</div>'+
  teachingUses(e)+
  (link?'<details open><summary>'+bi('PDF results','PDF 检索结果')+' · '+link.results.length+'</summary><div class="pdfHits">'+link.results.map(r=>btn('page15:'+e.id+':'+r.file+':'+r.page,(e.files.find(f=>f.id===r.file)?.name||'PDF')+' · '+bi('Page ','页 ')+r.page+'   '+r.snippet,'Search','wide')).join('')+'</div></details>':'')+
  '<dl>'+properties.filter(([,v])=>v).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>'+
  (c?'<h4>'+bi('Reference preview','著录预览')+'</h4><p class="formatted" id="entryPreview"></p>':'')+
  (e.body?'<h4>'+bi('Notes','笔记')+'</h4><p class="note15">'+esc(e.body)+'</p>':'')+
  (c?.abstract?'<details><summary>'+bi('Abstract','摘要')+'</summary><p>'+esc(c.abstract)+'</p></details>':'')+
- e.files.map(f=>'<div class="row attachRow">'+btn('page15:'+e.id+':'+f.id+':1',f.name,'FileText')+icon('index15:'+e.id+':'+f.id,'RefreshCw',bi('Rebuild text index','重新索引'))+icon('askRemoveAttach15:'+e.id+':'+f.id,'Trash2',bi('Remove attachment','移除附件'))+'</div><small>'+esc(f.status||bi('Not indexed','未索引'))+'</small>').join('')+
+ e.files.map(f=>'<div class="row attachRow">'+btn('page15:'+e.id+':'+f.id+':1',f.name,'FileText')+(f.storage_mode==='external_zotero'?btn('pinExternalPDF:'+e.id+':'+f.id,bi('Pin local copy','固定为本地副本'),'Pin'):'')+icon('index15:'+e.id+':'+f.id,'RefreshCw',bi('Rebuild text index','重新索引'))+icon('askRemoveAttach15:'+e.id+':'+f.id,'Trash2',bi('Remove attachment','移除附件'))+'</div><small>'+esc(f.status||bi('Not indexed','未索引'))+'</small>').join('')+
  '<h4>'+bi('Related entries','关联条目')+'</h4>'+related.map(i=>btn('related15:'+i.id,i.title,glyph(i.kind),'wide')).join('')+btn('annotate15:'+e.id,bi('Add linked note','新增关联笔记'),'Plus')+
  '<h4>'+bi('Projects','关联项目')+'</h4><p>'+esc(projects.map(workspaceName).join(' · ')||bi('Not used in a project yet','尚未关联项目'))+'</p>'
  if(c)try{$('#entryPreview').textContent=renderCitations([{entry:e,ref:{}}],paper?.style||'gb').lines[0]}catch{$('#entryPreview').textContent=bi('Check the bibliographic fields.','请检查题录字段。')}
@@ -213,7 +216,7 @@ async function attachPDF(e,f){
   e.files.push(f)
   await saveEntries([prepare(e)])
  }
- const info=await call('indexPdf',{project:e.id,id:f.id,digest:f.digest})
+ const info=await call('indexPdf',{project:e.id,id:f.id,digest:f.digest,...(f.external_path?{externalPath:f.external_path}:{})})
  f.index=info
  f.status=info.text?info.text+' / '+info.total+' '+bi('pages with text','页有文本'):bi('No text layer. OCR not available.','没有文本层，暂不支持 OCR。')
  e.updated=Date.now()

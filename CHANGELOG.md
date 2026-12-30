@@ -1,5 +1,12 @@
 # ConField changelog
 
+## v1.7.0-preview.1 · Data interop, controlled compiled cards & Stitch V7 rail
+
+- **SQLite Schema 6 & incremental RPCs**: Automatic pre-migration backup (`5 → 6`) adding `external_bindings`, `compiled_cards`, and `page_offset_receipts`, plus entity-level incremental `patchDraft` and `upsertEntries` writes alongside full compatibility with `ConField-1` portable backups.
+- **Strict Read-Only Local Zotero Bridge**: Auto-discovers local Zotero data directory via `prefs.js`, opens `zotero.sqlite` strictly with `?mode=ro` and `PRAGMA query_only=ON` (with WAL-lock snapshot fallback), extracts Better BibTeX citekeys, links external Zotero PDFs without copying gigabytes of files, supports on-demand local pinning (`pinAttachment`), and exports `Zotero-Outbox` staging packages.
+- **Obsidian Dedicated Subfolder 3-Way Sync & Controlled Compiled Cards**: Enforces anti-collision guards blocking `.obsidian` vault roots and hub-managed folders, uses controlled YAML Frontmatter + 3-way SHA-256 hash sync (no silent conflict overwrite), supports 8 research/teaching compiled card types with human `draft → verified` review gates, source drift detection, `[[CARD_ID]]` link checks, and strict `zotero://` / `obsidian://` deep links.
+- **Stitch V7 Visual Upgrade**: Deep Cypress (`#15282A`, WCAG AA verified) left navigation rail, Alabaster (`#F4F6F8`) workspace canvas with crisp ledger cards, `tabular-nums`, and dual-state project badges with >14-day stalled indicators.
+
 ## v1.6.4-preview.1 · Local teacher daily-use candidate
 
 - Review migration conflicts and dependencies. Select teacher profile fields explicitly. Older writers are blocked after the schema 5 upgrade.

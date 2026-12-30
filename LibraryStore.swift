@@ -1,9 +1,10 @@
 import Foundation
 import SQLite3
+import CryptoKit
 
 // Course records stay out of the general-purpose text index. Only explicit library entries are indexed.
 final class LibraryStore {
-    static let format=5
+    static let format=6
     private var db: OpaquePointer?
     private var checkedEmpty=false
     private let root: URL
@@ -44,17 +45,18 @@ final class LibraryStore {
                     "CREATE TABLE teaching_links(offering TEXT NOT NULL REFERENCES offerings(id), lesson TEXT NOT NULL, entry TEXT NOT NULL REFERENCES entries(id), role TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(offering,lesson,entry,role))",
                     "CREATE INDEX lessons_by_offering ON lessons(offering,ord)",
                     "CREATE INDEX terms_by_course ON offerings(course,ord)",
+                    "CREATE TABLE external_bindings(id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, provider TEXT NOT NULL, library_id TEXT NOT NULL, remote_key TEXT NOT NULL, citekey TEXT NOT NULL DEFAULT '', remote_version INTEGER NOT NULL DEFAULT 0, local_hash TEXT NOT NULL DEFAULT '', remote_hash TEXT NOT NULL DEFAULT '', base_hash TEXT NOT NULL DEFAULT '', sync_state TEXT NOT NULL DEFAULT 'synced', synced_at INTEGER NOT NULL DEFAULT 0)",
+                    "CREATE INDEX idx_external_bindings_entry ON external_bindings(entry_id)",
+                    "CREATE INDEX idx_external_bindings_provider ON external_bindings(provider, remote_key)",
+                    "CREATE TABLE compiled_cards(card_id TEXT PRIMARY KEY, domain TEXT NOT NULL, card_type TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', verification_tier TEXT NOT NULL DEFAULT 'T2', formal_state_boundary TEXT NOT NULL DEFAULT 'personal_working_note', body_md TEXT NOT NULL, source_refs TEXT NOT NULL DEFAULT '[]', source_hashes TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL)",
+                    "CREATE TABLE page_offset_receipts(attachment_id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, edition_label TEXT NOT NULL DEFAULT '', printed_page_offset INTEGER NOT NULL DEFAULT 0, sample_pdf_page INTEGER NOT NULL DEFAULT 1, sample_printed_page TEXT NOT NULL DEFAULT '', verified_at INTEGER NOT NULL DEFAULT 0)",
                     "PRAGMA user_version=\(Self.format)"
                 ] {try run(sql)}
             }
         } else if version=="1" || version=="2" {
             try migrateToV3(from:version)
         } else if version != String(Self.format) {
-            try validate()
-            _ = try load()
-            let b=try folder(root.appendingPathComponent("Backups"))
-            try backupDatabase(to:b.appendingPathComponent("ConField-schema"+version+"-"+UUID().uuidString+".sqlite").path)
-            try transaction {try run("PRAGMA user_version=\(Self.format)")}
+            try migrateToV6(from:version)
         }
     }
     deinit{if db != nil{sqlite3_close(db)}}
@@ -91,6 +93,7 @@ final class LibraryStore {
                 "CREATE INDEX IF NOT EXISTS lessons_by_offering ON lessons(offering,ord)",
                 "CREATE INDEX IF NOT EXISTS terms_by_course ON offerings(course,ord)"
             ]{try run(sql)}
+            try createV6Tables()
             if let line=try run("SELECT body FROM preferences WHERE id=1").first {
                 var pref=try decode(line[0])
                 if (pref["schema"] as? String)=="confield15" {
@@ -98,6 +101,36 @@ final class LibraryStore {
                     try run("UPDATE preferences SET body=? WHERE id=1",[try encode(pref)])
                 }
             }
+            try run("PRAGMA user_version=\(Self.format)")
+            guard try run("PRAGMA integrity_check").first?.first=="ok",
+                  try run("PRAGMA foreign_key_check").isEmpty else{throw problem}
+            for (t,expected) in beforeCounts{
+                guard (try run("SELECT count(*) FROM \(t)").first?.first ?? "")==expected else{throw problem}
+            }
+        }
+    }
+
+    private func createV6Tables()throws{
+        for sql in [
+            "CREATE TABLE IF NOT EXISTS external_bindings(id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, provider TEXT NOT NULL, library_id TEXT NOT NULL, remote_key TEXT NOT NULL, citekey TEXT NOT NULL DEFAULT '', remote_version INTEGER NOT NULL DEFAULT 0, local_hash TEXT NOT NULL DEFAULT '', remote_hash TEXT NOT NULL DEFAULT '', base_hash TEXT NOT NULL DEFAULT '', sync_state TEXT NOT NULL DEFAULT 'synced', synced_at INTEGER NOT NULL DEFAULT 0)",
+            "CREATE INDEX IF NOT EXISTS idx_external_bindings_entry ON external_bindings(entry_id)",
+            "CREATE INDEX IF NOT EXISTS idx_external_bindings_provider ON external_bindings(provider, remote_key)",
+            "CREATE TABLE IF NOT EXISTS compiled_cards(card_id TEXT PRIMARY KEY, domain TEXT NOT NULL, card_type TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', verification_tier TEXT NOT NULL DEFAULT 'T2', formal_state_boundary TEXT NOT NULL DEFAULT 'personal_working_note', body_md TEXT NOT NULL, source_refs TEXT NOT NULL DEFAULT '[]', source_hashes TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS page_offset_receipts(attachment_id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, edition_label TEXT NOT NULL DEFAULT '', printed_page_offset INTEGER NOT NULL DEFAULT 0, sample_pdf_page INTEGER NOT NULL DEFAULT 1, sample_printed_page TEXT NOT NULL DEFAULT '', verified_at INTEGER NOT NULL DEFAULT 0)"
+        ]{try run(sql)}
+    }
+
+    private func migrateToV6(from version:String)throws{
+        try validate()
+        let backups=try folder(root.appendingPathComponent("Backups"))
+        let fmt=DateFormatter();fmt.dateFormat="yyyyMMdd-HHmmss";fmt.timeZone=TimeZone(identifier:"Asia/Shanghai")
+        let backupURL=backups.appendingPathComponent("ConField-schema\(version)-\(fmt.string(from:Date()))-\(UUID().uuidString.prefix(6)).sqlite")
+        try backupDatabase(to:backupURL.path)
+        let tables=["preferences","projects","drafts","entries","revisions","links","attachments","profile_fields","courses","offerings","lessons","teaching_links"]
+        var beforeCounts=[String:String]()
+        for t in tables{beforeCounts[t]=try run("SELECT count(*) FROM \(t)").first?.first ?? "0"}
+        try transaction{
+            try createV6Tables()
             try run("PRAGMA user_version=\(Self.format)")
             guard try run("PRAGMA integrity_check").first?.first=="ok",
                   try run("PRAGMA foreign_key_check").isEmpty else{throw problem}
@@ -178,7 +211,7 @@ final class LibraryStore {
             guard let schema=obj["schema"] as? String,["confield15","confield16"].contains(schema) else{throw problem}
             return obj
         }
-        for table in ["projects","drafts","entries","attachments","revisions","profile_fields","courses","offerings","lessons","links","teaching_links","search_index","preferences"]{
+        for table in ["projects","drafts","entries","attachments","revisions","profile_fields","courses","offerings","lessons","links","teaching_links","search_index","preferences","external_bindings","compiled_cards","page_offset_receipts"]{
             guard try run("SELECT 1 FROM "+table+" LIMIT 1").isEmpty else{throw problem}
         }
         if checkedEmpty{return nil}
@@ -223,6 +256,17 @@ final class LibraryStore {
             p["pins"]=try run("SELECT entry FROM links WHERE project=? ORDER BY rowid",[row[0]]).map{$0[0]}
             return p
         }
+        obj["externalBindings"]=try run("SELECT id,entry_id,provider,library_id,remote_key,citekey,remote_version,local_hash,remote_hash,base_hash,sync_state,synced_at FROM external_bindings ORDER BY synced_at DESC").map{r -> Object in
+            ["id":r[0],"entry_id":r[1],"provider":r[2],"library_id":r[3],"remote_key":r[4],"citekey":r[5],"remote_version":Int64(r[6]) ?? 0,"local_hash":r[7],"remote_hash":r[8],"base_hash":r[9],"sync_state":r[10],"synced_at":Int64(r[11]) ?? 0]
+        }
+        obj["compiledCards"]=try run("SELECT card_id,domain,card_type,title,status,verification_tier,formal_state_boundary,body_md,source_refs,source_hashes,updated_at FROM compiled_cards ORDER BY updated_at DESC").map{r -> Object in
+            let refs=(try? JSONSerialization.jsonObject(with:Data(r[8].utf8))) ?? []
+            let hashes=(try? JSONSerialization.jsonObject(with:Data(r[9].utf8))) ?? [:]
+            return ["card_id":r[0],"domain":r[1],"card_type":r[2],"title":r[3],"status":r[4],"verification_tier":r[5],"formal_state_boundary":r[6],"body_md":r[7],"source_refs":refs,"source_hashes":hashes,"updated_at":Int64(r[10]) ?? 0]
+        }
+        obj["pageOffsets"]=try run("SELECT attachment_id,entry_id,edition_label,printed_page_offset,sample_pdf_page,sample_printed_page,verified_at FROM page_offset_receipts ORDER BY verified_at DESC").map{r -> Object in
+            ["attachment_id":r[0],"entry_id":r[1],"edition_label":r[2],"printed_page_offset":Int(r[3]) ?? 0,"sample_pdf_page":Int(r[4]) ?? 1,"sample_printed_page":r[5],"verified_at":Int64(r[6]) ?? 0]
+        }
         return try encode(obj)
     }
     private func validID(_ o:Object)throws->String{
@@ -231,6 +275,9 @@ final class LibraryStore {
     }
     func save(_ raw:String,removing:Bool=false)throws{
         var obj=try decode(raw)
+        let incomingBindings=obj.removeValue(forKey:"externalBindings") as? [Object]
+        let incomingCards=obj.removeValue(forKey:"compiledCards") as? [Object]
+        let incomingOffsets=obj.removeValue(forKey:"pageOffsets") as? [Object]
         guard obj["schema"] as? String=="confield16",let projects=obj.removeValue(forKey:"projects") as? [Object],let entries=obj.removeValue(forKey:"entries") as? [Object],let courses=obj.removeValue(forKey:"courses") as? [Object] else{throw problem}
         var removedFiles=[(String,String)]()
         var removedDirs=[String]()
@@ -322,6 +369,15 @@ final class LibraryStore {
                 try run("DELETE FROM revisions WHERE entry=?",[row[0]])
                 try run("DELETE FROM entries WHERE id=?",[row[0]])
                 removedDirs.append(row[0])
+            }
+            if let bindings=incomingBindings{
+                for b in bindings{try writeBindingRow(b)}
+            }
+            if let cards=incomingCards{
+                for c in cards{try writeCardRow(c)}
+            }
+            if let offsets=incomingOffsets{
+                for o in offsets{try writeOffsetRow(o)}
             }
         }
         // Clean orphaned copies only after the SQLite transaction commits.
@@ -415,5 +471,143 @@ final class LibraryStore {
     }
     func versions(_ id:String)throws->[Object]{
         try run("SELECT body FROM revisions WHERE entry=? ORDER BY n DESC LIMIT 20",[id]).map{try decode($0[0])}
+    }
+
+    private func writeBindingRow(_ b:Object)throws{
+        guard let id=b["id"] as? String,!id.isEmpty,
+              let entryId=b["entry_id"] as? String,!entryId.isEmpty,
+              let provider=b["provider"] as? String,["zotero","obsidian"].contains(provider),
+              let remoteKey=b["remote_key"] as? String else{throw problem}
+        let libId=b["library_id"] as? String ?? "1"
+        let citekey=b["citekey"] as? String ?? ""
+        let ver=String((b["remote_version"] as? NSNumber)?.int64Value ?? 0)
+        let lHash=b["local_hash"] as? String ?? ""
+        let rHash=b["remote_hash"] as? String ?? ""
+        let bHash=b["base_hash"] as? String ?? ""
+        let syncState=b["sync_state"] as? String ?? "synced"
+        let syncedAt=String((b["synced_at"] as? NSNumber)?.int64Value ?? Int64(Date().timeIntervalSince1970*1000))
+        try run("INSERT OR REPLACE INTO external_bindings VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",[id,entryId,provider,libId,remoteKey,citekey,ver,lHash,rHash,bHash,syncState,syncedAt])
+    }
+
+    private func writeCardRow(_ c:Object)throws{
+        guard let cardId=c["card_id"] as? String,!cardId.isEmpty,
+              let domain=c["domain"] as? String,["research","teaching"].contains(domain),
+              let cardType=c["card_type"] as? String,!cardType.isEmpty,
+              let title=c["title"] as? String,!title.isEmpty else{throw problem}
+        let status=c["status"] as? String ?? "draft"
+        let tier=c["verification_tier"] as? String ?? "T2"
+        let boundary=c["formal_state_boundary"] as? String ?? "personal_working_note"
+        let body=c["body_md"] as? String ?? ""
+        let refsJSON=try encode(c["source_refs"] ?? [])
+        let hashesJSON=try encode(c["source_hashes"] ?? [:])
+        let updated=String((c["updated_at"] as? NSNumber)?.int64Value ?? Int64(Date().timeIntervalSince1970*1000))
+        try run("INSERT OR REPLACE INTO compiled_cards VALUES(?,?,?,?,?,?,?,?,?,?,?)",[cardId,domain,cardType,title,status,tier,boundary,body,refsJSON,hashesJSON,updated])
+    }
+
+    private func writeOffsetRow(_ o:Object)throws{
+        guard let attId=o["attachment_id"] as? String,!attId.isEmpty,
+              let entryId=o["entry_id"] as? String,!entryId.isEmpty else{throw problem}
+        let edition=o["edition_label"] as? String ?? ""
+        let offset=String((o["printed_page_offset"] as? NSNumber)?.intValue ?? 0)
+        let samplePdf=String((o["sample_pdf_page"] as? NSNumber)?.intValue ?? 1)
+        let samplePrinted=o["sample_printed_page"] as? String ?? ""
+        let verifiedAt=String((o["verified_at"] as? NSNumber)?.int64Value ?? Int64(Date().timeIntervalSince1970*1000))
+        try run("INSERT OR REPLACE INTO page_offset_receipts VALUES(?,?,?,?,?,?,?)",[attId,entryId,edition,offset,samplePdf,samplePrinted,verifiedAt])
+    }
+
+    func patchDraft(projectId:String,draft:Object,updated:Int64)throws{
+        let did=try validID(draft)
+        guard UUID(uuidString:projectId) != nil else{throw problem}
+        let body=try encode(draft)
+        try transaction{
+            guard let existing=try run("SELECT ord FROM drafts WHERE id=? AND project=?",[did,projectId]).first else{throw problem}
+            try run("UPDATE drafts SET body=? WHERE id=? AND project=?",[body,did,projectId])
+            if let prow=try run("SELECT body FROM projects WHERE id=?",[projectId]).first{
+                var p=try decode(prow[0])
+                p["updated"]=updated
+                try run("UPDATE projects SET body=? WHERE id=?",[try encode(p),projectId])
+            }
+            _ = existing
+        }
+    }
+
+    func upsertEntries(_ entries:[Object])throws->Int{
+        var count=0
+        try transaction{
+            for e in entries{
+                let id=try validID(e),json=try encode(e)
+                guard let kind=e["kind"] as? String,["reference","note","teaching","policy"].contains(kind),
+                      let title=e["title"] as? String else{throw problem}
+                let unchanged=(try run("SELECT body FROM entries WHERE id=?",[id]).first?.first == json)
+                if !unchanged{
+                    try run("INSERT INTO entries VALUES(?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,title=excluded.title,body=excluded.body,revision=revision+1",[id,kind,title,json])
+                    try run("INSERT INTO revisions SELECT id,revision,body FROM entries WHERE id=?",[id])
+                    let files=e["files"] as? [Object] ?? []
+                    for f in files{
+                        guard let key=f["id"] as? String,let sha=f["digest"] as? String else{throw problem}
+                        try run("INSERT OR REPLACE INTO attachments VALUES(?,?,?,?)",[key,id,sha,try encode(f)])
+                    }
+                    try run("DELETE FROM search_index WHERE entry=? AND attachment='' ",[id])
+                    let fields=["title","tags","folder","body","search","date","issuer"].compactMap{e[$0] as? String}
+                    try run("INSERT INTO search_index VALUES(?,'',0,?)",[id,fields.joined(separator:"\n")])
+                    count+=1
+                }
+            }
+        }
+        return count
+    }
+
+    func upsertExternalBindings(_ bindings:[Object])throws{
+        try transaction{for b in bindings{try writeBindingRow(b)}}
+    }
+
+    func upsertCompiledCard(_ card:Object)throws{
+        var c=card
+        let refs=(c["source_refs"] as? [String]) ?? []
+        if !refs.isEmpty {
+            var hashes=(c["source_hashes"] as? [String:String]) ?? [:]
+            for eid in refs{
+                if let body=try run("SELECT body FROM entries WHERE id=?",[eid]).first?.first{
+                    hashes[eid]=SHA256.hash(data:Data(body.utf8)).map{String(format:"%02x",$0)}.joined()
+                }
+            }
+            c["source_hashes"]=hashes
+        }
+        try transaction{try writeCardRow(c)}
+    }
+
+    func deleteCompiledCard(_ cardId:String)throws{
+        try transaction{try run("DELETE FROM compiled_cards WHERE card_id=?",[cardId])}
+    }
+
+    func checkCompiledCardDrift()throws->[Object]{
+        let rows=try run("SELECT card_id,title,status,source_hashes FROM compiled_cards")
+        var drifted=[Object]()
+        for r in rows{
+            guard let hashes=try JSONSerialization.jsonObject(with:Data(r[3].utf8)) as? [String:String],!hashes.isEmpty else{continue}
+            var changedIds=[String]()
+            for (eid,expectedHash) in hashes{
+                if let body=try run("SELECT body FROM entries WHERE id=?",[eid]).first?.first{
+                    let curHash=SHA256.hash(data:Data(body.utf8)).map{String(format:"%02x",$0)}.joined()
+                    if curHash != expectedHash{changedIds.append(eid)}
+                }else{
+                    changedIds.append(eid)
+                }
+            }
+            if !changedIds.isEmpty{
+                drifted.append(["card_id":r[0],"title":r[1],"status":r[2],"driftedEntries":changedIds.sorted()])
+            }
+        }
+        return drifted
+    }
+
+    func upsertPageOffsetReceipt(_ receipt:Object)throws{
+        try transaction{try writeOffsetRow(receipt)}
+    }
+
+    func loadExternalBindings()throws->[Object]{
+        try run("SELECT id,entry_id,provider,library_id,remote_key,citekey,remote_version,local_hash,remote_hash,base_hash,sync_state,synced_at FROM external_bindings ORDER BY synced_at DESC").map{r -> Object in
+            ["id":r[0],"entry_id":r[1],"provider":r[2],"library_id":r[3],"remote_key":r[4],"citekey":r[5],"remote_version":Int64(r[6]) ?? 0,"local_hash":r[7],"remote_hash":r[8],"base_hash":r[9],"sync_state":r[10],"synced_at":Int64(r[11]) ?? 0]
+        }
     }
 }

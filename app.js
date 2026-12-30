@@ -8,7 +8,7 @@ const field=(id,label,value='',n=100)=>'<label>'+label+'<input id="'+id+'" maxle
 const uid=()=>crypto.randomUUID(),limit=150000,modal=$('#modal'),when=t=>new Date(t).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})
 const call=(op,data={})=>window.webkit.messageHandlers.desk.postMessage({op,...data})
 let state,project,paper,timer,maxTimer,toastTimer,dirty=false,rev=0,saving,locked=false,closeHook,importing=false
-let actions={},sourceSession,saveFailed=false
+let actions={},sourceSession,saveFailed=false,draftOnlyDirty=false,structuralDirty=false
 function say(s){clearTimeout(toastTimer);$('#toast').textContent=s;toastTimer=setTimeout(()=>$('#toast').textContent='',3200)}
 function fail(message){
  const el=modal.open?$('#warning'):$('#error')
@@ -98,6 +98,9 @@ function changed(content=true){
  if(content&&paper){
   project.updated=paper.updated=Date.now()
   if(paper.versions.length===0||Date.now()-paper.versions[0].time>=300000)checkpoint('Automatic')
+  draftOnlyDirty=true
+ }else{
+  structuralDirty=true
  }
  if(!dirty)call('dirty').catch(()=>{})
  dirty=true;rev++;status();counters()
@@ -110,13 +113,20 @@ async function flush(){
  if(locked)return false
  clearTimeout(timer);clearTimeout(maxTimer);maxTimer=null
  const mark=rev;capture()
+ const usePatch=draftOnlyDirty&&!structuralDirty&&project&&paper&&project.docs.includes(paper)
+ draftOnlyDirty=false;structuralDirty=false
  saving=(async()=>{
   try{
-   await call('save',{raw:JSON.stringify(state)})
+   if(usePatch){
+    try{await call('patchDraft',{projectId:project.id,draft:paper,updated:project.updated})}
+    catch{await call('save',{raw:JSON.stringify(state)})}
+   }else{
+    await call('save',{raw:JSON.stringify(state)})
+   }
    if(mark===rev)dirty=false
    if(saveFailed){$('#error').hidden=true;if($('#warning'))$('#warning').hidden=true}
    saveFailed=false
-  }catch(e){saveFailed=true;fail(tr('Changes not saved. Check permissions and disk space, then retry or export this draft.'))}
+  }catch(e){structuralDirty=true;saveFailed=true;fail(tr('Changes not saved. Check permissions and disk space, then retry or export this draft.'))}
   finally{status()}
  })()
  await saving;saving=null
@@ -150,7 +160,7 @@ function checkpoint(label){
 function fresh(title='',text=''){
  return {id:uid(),title,question:'',ops:[{insert:text+'\n'}],refs:{},cursor:0,versions:[],updated:Date.now()}
 }
-const brand=()=>'<div class="brand">'+ico('BookOpenText',27)+'<span>'+(isChinese()?'闻见 ConField':'ConField')+'</span><small>V1.6.4</small></div>'
+const brand=()=>'<div class="brand">'+ico('BookOpenText',27)+'<span>'+(isChinese()?'闻见 ConField':'ConField')+'</span><small>V1.7.0</small></div>'
 function nav(){
  if(teachingOn)return teachNav()
  const body=project?btn('projects',bi('Home','工作台'),'ArrowLeft')+'<div class="current row">'+ico('FolderOpen')+'<b>'+esc(workspaceName(project))+'</b></div>'+
@@ -159,7 +169,7 @@ function nav(){
  '<div class="railHead">'+(project.personal?bi('Writing','独立文稿'):tr('Drafts'))+icon('newDoc','Plus',tr('New draft'))+'</div>'+
  project.docs.map(d=>btn('doc:'+d.id,d.title||tr('Untitled draft'),'FileText',paper===d?'selected':'')).join('')+
  '<div class="railHead">'+tr('Outline')+'</div><div class="outline13"></div>':
- btn('projects',bi('Home','工作台'),'House','selected')+btn('teaching',teachLabel(),'GraduationCap')+btn('catalog:reference',bi('References','参考文献'),'BookOpen')+btn('catalog:note',bi('Notes','知识笔记'),'NotebookPen')+btn('newPersonal',bi('New draft','新建独立文稿'),'FilePenLine')+btn('newProject',tr('New project'),'FolderPlus')+btn('archived',tr('Archived'),'Archive')
+ btn('projects',bi('Home','工作台'),'House','selected')+btn('teaching',teachLabel(),'GraduationCap')+btn('catalog:reference',bi('References','参考文献'),'BookOpen')+btn('catalog:note',bi('Notes','知识笔记'),'NotebookPen')+btn('openInterop:zotero',bi('Data interop','数据互通与编译卡'),'FolderSync')+btn('newPersonal',bi('New draft','新建独立文稿'),'FilePenLine')+btn('newProject',tr('New project'),'FolderPlus')+btn('archived',tr('Archived'),'Archive')
  $('#side').innerHTML=brand()+'<nav>'+btn('catalog:all',bi('Personal library','个人知识库'),'LibraryBig','library15')+body+'</nav><div class="sideEnd">'+safeButton()+'</div>'
  if(project)paintMeta()
 }
@@ -189,7 +199,7 @@ function enter(p,d){
   counters();fit()
  }else renderHome()
  nav();topBar()
- document.title='ConField 1.6.4 · '+(p?workspaceName(p):bi('Home','工作台'))
+ document.title='ConField 1.7.0 · '+(p?workspaceName(p):bi('Home','工作台'))
  $('#main').focus({preventScroll:true})
  if(paper&&paper.cursor)place(paper.cursor)
 }
@@ -200,7 +210,7 @@ function renderHome(archived=false){
  const list=state.projects.filter(p=>!p.personal&&!!p.archived===archived).sort((a,b)=>b.updated-a.updated)
  $('#home').innerHTML='<div class="homeBody"><div class="row"><h1>'+(archived?tr('Archived projects'):tr('Research projects'))+'</h1><span class="grow"></span>'+(archived?btn('projects',tr('Back to projects'),'ArrowLeft'):list.length?btn('newProject',tr('New project'),'Plus','primary'):'')+'</div>'+
  (!list.length&&!archived?'<section class="start"><div class="mark">'+ico('FolderPen',32)+'</div><h2>'+tr('Create your first project')+'</h2>'+field('first',tr('Project name'))+'<div class="row">'+btn('create',tr('Create project'),'ArrowRight','primary').replace('<button','<button data-submit')+btn('demo',tr('Open sample project'),'BookOpen')+'</div></section>':
- list.map(p=>'<div class="projectRow"><button data-a="open:'+p.id+'">'+ico('Folder',22)+'<span><b>'+esc(p.name)+'</b><small>'+quantity(p.docs.length,'draft')+' · '+quantity(p.items.length,'source')+' · '+when(p.updated)+'</small></span></button>'+icon('rename:'+p.id,'Pencil',tr('Rename project'))+icon('archive:'+p.id,archived?'ArchiveRestore':'Archive',archived?tr('Restore project'):tr('Archive project'))+'</div>').join('')||'<p>'+tr('No archived projects')+'</p>')+'</div>'
+ list.map(p=>{const days=Math.floor((Date.now()-(p.updated||0))/86400000);const stale=days>=14?'<span class="dualBadge stalled">'+bi('Stalled '+days+'d','停滞 '+days+' 天')+'</span>':'';const formal=p.formalStatus?'<span class="dualBadge">'+esc(p.formalStatus)+'</span>':'<span class="dualBadge">'+bi('Local draft','本地草稿')+'</span>';return '<div class="projectRow"><button data-a="open:'+p.id+'">'+ico('Folder',22)+'<span><b>'+esc(p.name)+formal+stale+'</b><small class="num">'+quantity(p.docs.length,'draft')+' · '+quantity(p.items.length,'source')+' · '+when(p.updated)+'</small></span></button>'+icon('rename:'+p.id,'Pencil',tr('Rename project'))+icon('archive:'+p.id,archived?'ArchiveRestore':'Archive',archived?tr('Restore project'):tr('Archive project'))+'</div>'}).join('')||'<p>'+tr('No archived projects')+'</p>')+'</div>'
  if($('#first'))$('#first').placeholder=tr('Community reading room study')
  if(!archived)personalHome()
 }

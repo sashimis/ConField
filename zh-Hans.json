@@ -353,5 +353,14 @@
   "A required attachment is missing or changed. Keep the originals and check your backup.": "所需的附件缺失或已改变。请保留原件并核查备份。",
   "Reopen ConField to use the selected workspace.": "请退出并重新打开闻见，进入选中的工作区。",
   "Back up here": "备份到这里",
-  "Check backup": "核验备份"
+  "Check backup": "核验备份",
+  "Data interop": "数据互通",
+  "Cannot read the selected Zotero library. Check that zotero.sqlite exists and is readable.": "无法读取所选 Zotero 文献库，请检查 zotero.sqlite 是否存在且可读。",
+  "Select a dedicated sync subfolder, not a vault root or managed archive folder.": "请选择专用的同步子目录，不能选择 Obsidian 库根目录或同步引擎托管目录。",
+  "Cannot synchronize the selected Markdown folder. Check folder permissions and try again.": "无法同步所选 Markdown 子目录，请检查文件夹权限后重试。",
+  "External file not found. Check the Zotero storage folder.": "找不到外链 PDF 文件，请检查 Zotero 附件目录。",
+  "Select Zotero data folder": "选择 Zotero 数据目录",
+  "Select Obsidian sync subfolder": "选择 Obsidian 同步子目录",
+  "Select at least one reference to export.": "请至少选择一条文献题录再导出。",
+  "Only zotero:// and obsidian:// links are allowed.": "仅允许打开 zotero:// 与 obsidian:// 深链。"
 }

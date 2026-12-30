@@ -30,9 +30,11 @@ function fixture(filter,file,...args){
  fs.writeFileSync(out('Notes.md'),'Field record\nSecond observation\nThird line.')
  fs.writeFileSync(out('Times.csv'),'Period,Times,Note\nMorning,0,"Embedded,comma"\nNoon,,"Two lines\nNote"')
  fixture('sine=frequency=440:duration=5','Audio.wav')
- const encoders=run(ff,['-hide_banner','-encoders'],{encoding:'utf8'})
- const h264=['libx264','h264_videotoolbox','libopenh264'].find(id=>encoders.includes(' '+id+' '))
- if(!h264)throw Error('The test fixtures need an FFmpeg build with an H.264 encoder.')
- fixture('testsrc2=size=320x240:rate=12:duration=5','Video.mp4','-c:v',h264,'-pix_fmt','yuv420p')
+ if(!fs.existsSync(out('Video.mp4'))){
+  const encoders=run(ff,['-hide_banner','-encoders'],{encoding:'utf8'})
+  const h264=['libx264','h264_videotoolbox','libopenh264'].find(id=>encoders.includes(' '+id+' '))
+  if(!h264)throw Error('The test fixtures need an FFmpeg build with an H.264 encoder.')
+  fixture('testsrc2=size=320x240:rate=12:duration=5','Video.mp4','-c:v',h264,'-pix_fmt','yuv420p')
+ }
  fixture('color=c=teal:size=240x160','Photo.png','-frames:v','1')
 })()

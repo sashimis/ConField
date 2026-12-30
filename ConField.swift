@@ -128,6 +128,17 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
     var store:LibraryStore!
     var lastBackup=Date.distantPast
     static func main(){
+        if CommandLine.arguments.contains("--self-test"){
+            do{
+                let report=try runV17SelfTest()
+                let data=try JSONSerialization.data(withJSONObject:report,options:[.sortedKeys])
+                print(String(decoding:data,as:UTF8.self))
+                exit(0)
+            }catch{
+                fputs("SELF_TEST_FAILED: \(error)\n",stderr)
+                exit(1)
+            }
+        }
         let app=NSApplication.shared,delegate=ConField()
         app.delegate=delegate
         app.setActivationPolicy(.regular)
@@ -183,7 +194,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         web.loadFileURL(previewFile,allowingReadAccessTo:previewFile)
     }
     func updateLanguage(){
-        win.title="ConField  ·  "+tr("Research Workspace")+"    V1.6.4 · \(tr("Teaching workspace"))"
+        win.title="ConField  ·  "+tr("Research Workspace")+"    V1.7.0 · \(tr("Data interop"))"
         let bar=NSMenu()
         func menu(_ name:String,_ entries:[(String,String,String)]){
             let item=bar.addItem(withTitle:tr(name),action:nil,keyEquivalent:"")
@@ -321,7 +332,16 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         do{
             let project=data["project"] as? String ?? ""
             func base()throws->URL{try sourceDirectory(project)}
-            func file()throws->URL{try asset(data["id"] as? String ?? "",base())}
+            func file()throws->URL{
+                if let extPath=data["externalPath"] as? String,!extPath.isEmpty{
+                    let u=URL(fileURLWithPath:extPath).resolvingSymlinksInPath()
+                    guard fm.fileExists(atPath:u.path),
+                          try u.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile==true,
+                          kinds[u.pathExtension.lowercased()] != nil else{throw Issue("External file not found. Check the Zotero storage folder.")}
+                    return u
+                }
+                return try asset(data["id"] as? String ?? "",base())
+            }
             if workspaceBlocked && !["language","root","previewBackup","previewPrevious","discardPreview","activateCopy","workspaces","switchCopy","snapshot","export"].contains(op){
                 throw Issue(blockReason.isEmpty ? "Reopen ConField to use the selected workspace." : blockReason)
             }
@@ -416,6 +436,131 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
             case "ready":ready=true;ok(true)
             case "dirty":dirty=true;ok(true)
             case "save":try workspaceSave(data["raw"] as? String ?? "");ok(true)
+            case "patchDraft":
+                guard !transferActive,!workspaceBlocked,ready else{throw Issue("Close the previous app and retry the import.")}
+                guard let pid=data["projectId"] as? String,let draft=data["draft"] as? [String:Any] else{throw Issue("Save failed. Check permissions and disk space.")}
+                let updated=(data["updated"] as? NSNumber)?.int64Value ?? Int64(Date().timeIntervalSince1970*1000)
+                try store.patchDraft(projectId:pid,draft:draft,updated:updated);dirty=false;ok(true)
+            case "upsertEntries":
+                guard !transferActive,!workspaceBlocked,ready else{throw Issue("Close the previous app and retry the import.")}
+                guard let list=data["entries"] as? [[String:Any]] else{throw Issue("Save failed. Check permissions and disk space.")}
+                ok(["updated":try store.upsertEntries(list)])
+            case "upsertExternalBindings":
+                guard !transferActive,!workspaceBlocked,ready else{throw Issue("Close the previous app and retry the import.")}
+                guard let list=data["bindings"] as? [[String:Any]] else{throw Issue("Save failed. Check permissions and disk space.")}
+                try store.upsertExternalBindings(list);ok(true)
+            case "upsertCompiledCard":
+                guard !transferActive,!workspaceBlocked,ready else{throw Issue("Close the previous app and retry the import.")}
+                guard let card=data["card"] as? [String:Any] else{throw Issue("Save failed. Check permissions and disk space.")}
+                try store.upsertCompiledCard(card);ok(true)
+            case "deleteCompiledCard":
+                guard !transferActive,!workspaceBlocked,ready else{throw Issue("Close the previous app and retry the import.")}
+                try store.deleteCompiledCard(data["card_id"] as? String ?? "");ok(true)
+            case "checkCardDrift":
+                ok(try store.checkCompiledCardDrift())
+            case "verifyPageOffset":
+                guard !transferActive,!workspaceBlocked,ready else{throw Issue("Close the previous app and retry the import.")}
+                guard let receipt=data["receipt"] as? [String:Any] else{throw Issue("Save failed. Check permissions and disk space.")}
+                try store.upsertPageOffsetReceipt(receipt);ok(true)
+            case "zoteroDiscover":
+                let ov=data["dataDir"] as? String
+                let curRoot=root
+                io.async{
+                    let res=ZoteroBridge.discover(root:curRoot,overrideDir:ov)
+                    DispatchQueue.main.async{ok(res)}
+                }
+            case "zoteroChooseDir":
+                guard phase.isEmpty else{ok(false);return}
+                let panel=NSOpenPanel()
+                panel.canChooseDirectories=true;panel.canChooseFiles=false
+                panel.prompt=tr("Select Zotero data folder")
+                panel.beginSheetModal(for:win){status in
+                    guard status == .OK,let url=panel.url else{ok(false);return}
+                    let path=url.resolvingSymlinksInPath().path
+                    guard fm.fileExists(atPath:url.appendingPathComponent("zotero.sqlite").path) else{
+                        reply(nil,self.tr("Cannot read the selected Zotero library. Check that zotero.sqlite exists and is readable."));return
+                    }
+                    try? ZoteroBridge.saveSettings(root:self.root,patch:["zoteroDataDir":path])
+                    ok(ZoteroBridge.discover(root:self.root,overrideDir:path))
+                }
+            case "zoteroPullPreview":
+                let dir=(data["dataDir"] as? String) ?? (ZoteroBridge.discover(root:root)["dataDir"] as? String ?? "")
+                let baseAtt=data["baseAttachmentPath"] as? String ?? ""
+                let col=data["collection"] as? String ?? ""
+                let limit=data["limit"] as? Int ?? 500
+                io.async{
+                    do{
+                        let res=try ZoteroBridge.pullPreview(dataDir:dir,baseAttachmentPath:baseAtt,collectionFilter:col,limit:limit)
+                        DispatchQueue.main.async{ok(res)}
+                    }catch{
+                        DispatchQueue.main.async{reply(nil,self.tr((error as? Issue)?.message ?? "Cannot read the selected Zotero library. Check that zotero.sqlite exists and is readable."))}
+                    }
+                }
+            case "zoteroExportOutbox":
+                guard let records=data["records"] as? [[String:Any]],!records.isEmpty else{throw Issue("Select at least one reference to export.")}
+                ok(try ZoteroBridge.exportOutbox(root:root,entries:records))
+            case "obsidianChooseDir":
+                guard phase.isEmpty else{ok(false);return}
+                let panel=NSOpenPanel()
+                panel.canChooseDirectories=true;panel.canChooseFiles=false;panel.canCreateDirectories=true
+                panel.prompt=tr("Select Obsidian sync subfolder")
+                panel.beginSheetModal(for:win){status in
+                    guard status == .OK,let url=panel.url else{ok(false);return}
+                    do{
+                        try MarkdownInterop.validateSyncFolder(url)
+                        try ZoteroBridge.saveSettings(root:self.root,patch:["obsidianSyncDir":url.resolvingSymlinksInPath().path])
+                        ok(["dir":url.resolvingSymlinksInPath().path])
+                    }catch{reply(nil,self.tr((error as? Issue)?.message ?? "Select a dedicated sync subfolder, not a vault root or managed archive folder."))}
+                }
+            case "obsidianSync":
+                let saved=ZoteroBridge.loadSettings(root:root)
+                let dirPath=(data["dir"] as? String).flatMap{$0.isEmpty ? nil:$0} ?? (saved["obsidianSyncDir"] ?? "")
+                guard !dirPath.isEmpty else{throw Issue("Select a dedicated sync subfolder, not a vault root or managed archive folder.")}
+                let dirURL=URL(fileURLWithPath:dirPath)
+                let items=data["items"] as? [[String:Any]] ?? []
+                let dryRun=data["dryRun"] as? Bool ?? true
+                let bindings=try store.loadExternalBindings()
+                io.async{
+                    do{
+                        let res=try MarkdownInterop.syncDirectory(dir:dirURL,items:items,bindings:bindings,dryRun:dryRun)
+                        DispatchQueue.main.async{
+                            do{
+                                if !dryRun,let ub=res["updatedBindings"] as? [[String:Any]],!ub.isEmpty{
+                                    try self.store.upsertExternalBindings(ub)
+                                }
+                                ok(res)
+                            }catch{reply(nil,self.tr("Cannot synchronize the selected Markdown folder. Check folder permissions and try again."))}
+                        }
+                    }catch{
+                        DispatchQueue.main.async{reply(nil,self.tr((error as? Issue)?.message ?? "Cannot synchronize the selected Markdown folder. Check folder permissions and try again."))}
+                    }
+                }
+            case "pinAttachment":
+                guard let extPath=data["externalPath"] as? String,!extPath.isEmpty else{throw Issue("External file not found. Check the Zotero storage folder.")}
+                let srcURL=URL(fileURLWithPath:extPath).resolvingSymlinksInPath()
+                let dir=try base()
+                let copyError=tr(": Copy failed. Check the format, permissions and available disk space.")
+                io.async{
+                    let res=ingest([srcURL],dir,copyError)
+                    DispatchQueue.main.async{
+                        if let first=res.first,first["error"]==nil{
+                            var out=first
+                            out["storage_mode"]="managed"
+                            ok(out)
+                        }else{
+                            reply(nil,(res.first?["error"] as? String) ?? self.tr("External file not found. Check the Zotero storage folder."))
+                        }
+                    }
+                }
+            case "openExternalLink":
+                guard let rawURL=data["url"] as? String,
+                      let u=URL(string:rawURL),
+                      let scheme=u.scheme?.lowercased(),
+                      ["zotero","obsidian"].contains(scheme) else{
+                    throw Issue("Only zotero:// and obsidian:// links are allowed.")
+                }
+                guard phase.isEmpty else{ok(["allowed":true,"scheme":scheme]);return}
+                ok(NSWorkspace.shared.open(u))
             case "root":guard phase.isEmpty else{throw Issue("Test mode")};ok(NSWorkspace.shared.open(root))
             case "reveal":
                 let u=try file()
@@ -427,9 +572,12 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
             case "entryVersions":ok(try store.versions(data["id"] as? String ?? ""))
             case "indexPdf":
                 let u=try file()
-                guard u.pathExtension=="pdf",let digest=data["digest"] as? String else{throw Issue("Select a PDF.")}
+                let isExt = !((data["externalPath"] as? String) ?? "").isEmpty
+                guard u.pathExtension.lowercased()=="pdf",let digest=data["digest"] as? String else{throw Issue("Select a PDF.")}
+                let attId=(data["id"] as? String) ?? u.lastPathComponent
                 io.async{
-                    guard (try? transfer(u))==digest,let pdf=PDFDocument(url:u),!pdf.isLocked else{
+                    let hashOK=isExt ? true : ((try? transfer(u))==digest)
+                    guard hashOK,let pdf=PDFDocument(url:u),!pdf.isLocked else{
                         DispatchQueue.main.async{reply(nil,"Cannot read PDF. Check the file or password.")};return
                     }
                     var pages=[String](),length=0
@@ -442,7 +590,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                     let result=pages,total=pdf.pageCount
                     DispatchQueue.main.async{
                         do{
-                            try self.store.index(result,u.lastPathComponent,project)
+                            try self.store.index(result,attId,project)
                             reply(["total":total,"indexed":result.count,"text":result.filter{!$0.isEmpty}.count],nil)
                         }catch{reply(nil,"Index failed. Try again.")}
                     }
@@ -512,7 +660,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
             case "export":
                 guard let ext=data["ext"] as? String,["docx","md","txt","json","bib","ris","xlsx"].contains(ext),let bytes=Data(base64Encoded:data["body"] as? String ?? ""),!bytes.isEmpty else{throw Issue("Shorten the draft and try again.")}
                 let format=DateFormatter();format.dateFormat="yyyyMMdd";format.timeZone=TimeZone(identifier:"Asia/Shanghai")
-                let name=format.string(from:Date())+"-"+String((data["title"] as? String ?? tr("Draft")).filter{!"/:\n\r".contains($0)}.prefix(44))+"_V1.6.4."+ext
+                let name=format.string(from:Date())+"-"+String((data["title"] as? String ?? tr("Draft")).filter{!"/:\n\r".contains($0)}.prefix(44))+"_V1.7.0."+ext
                 if !phase.isEmpty{try bytes.write(to:qa.appendingPathComponent(name),options:.atomic);ok(true);return}
                 let panel=NSSavePanel();panel.nameFieldStringValue=name;panel.allowedContentTypes=[UTType(filenameExtension:ext) ?? .data]
                 panel.beginSheetModal(for:win){v in
@@ -520,7 +668,7 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
                     do{try bytes.write(to:url,options:.atomic);ok(true)}catch{reply(nil,self.tr("Export failed. Choose a writable folder."))}
                 }
             case "snapshot" where !phase.isEmpty:
-                guard let name=data["name"] as? String,["start","write","source","tools","small","library","catalog","cite","bib","kb","edit","zhlib","pdf","narrowlib","search","mixed","examplebib","chinese","bilingual","drop","result","review","dropSmall","reviewEN","protected","audit","tools151","notes","exports","reading","picker","compact","dense","readSmall","desk152","form152","notes152","linkPDF","edition153","versions153","zoom153","quote153","filter153","page153","draft153","short153","independent154","destination154","results154","repeat154","link154","write154","home154","courses16","lesson16","materials16","syllabus16","reuse16","newTerm16","teachSmall","teachEN","links16","export16","termSetup16","desk16","teachDark","teachPicker","reuseFlags161","mergeReview","mergeDone","protectedPDF","keepPDF","lessonPairs","safeTitle","cleanSample","home162","orphanNote","pairFix","vault","trash","archiveReview","dialogSave","copyDiff","transferReview","emergency","restored","restorePreview","overlap"].contains(name) else{throw Issue("Invalid screenshot name")}
+                guard let name=data["name"] as? String,["start","write","source","tools","small","library","catalog","cite","bib","kb","edit","zhlib","pdf","narrowlib","search","mixed","examplebib","chinese","bilingual","drop","result","review","dropSmall","reviewEN","protected","audit","tools151","notes","exports","reading","picker","compact","dense","readSmall","desk152","form152","notes152","linkPDF","edition153","versions153","zoom153","quote153","filter153","page153","draft153","short153","independent154","destination154","results154","repeat154","link154","write154","home154","courses16","lesson16","materials16","syllabus16","reuse16","newTerm16","teachSmall","teachEN","links16","export16","termSetup16","desk16","teachDark","teachPicker","reuseFlags161","mergeReview","mergeDone","protectedPDF","keepPDF","lessonPairs","safeTitle","cleanSample","home162","orphanNote","pairFix","vault","trash","archiveReview","dialogSave","copyDiff","transferReview","emergency","restored","restorePreview","overlap","interop170"].contains(name) else{throw Issue("Invalid screenshot name")}
                 web.pageZoom=max(0.8,min(2,data["zoom"] as? Double ?? 1))
                 win.setContentSize(NSSize(width:data["width"] as? Int ?? 1340,height:data["height"] as? Int ?? 800))
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.35){
@@ -608,4 +756,47 @@ final class ConField:NSObject, NSApplicationDelegate,NSWindowDelegate,WKScriptMe
         ]
     }
     #endif
+}
+
+private func runV17SelfTest()throws->[String:Any]{
+    let tmp=fm.temporaryDirectory.appendingPathComponent("ConField-SelfTest-\(UUID().uuidString)")
+    defer{try? fm.removeItem(at:tmp)}
+    let ws=try folder(tmp.appendingPathComponent("ws"))
+    let store=try LibraryStore(ws)
+    let pid=UUID().uuidString,did=UUID().uuidString,eid=UUID().uuidString
+    let initial:[String:Any]=[
+        "schema":"confield16","active":pid,"theme":"light","courses":[],
+        "entries":[["id":eid,"kind":"reference","title":"SelfTest Book","tags":"v17","folder":"","body":"Initial note","search":"SelfTest Book","files":[],"updated":1700000000000,"csl":["id":eid,"type":"book","title":"SelfTest Book"]]],
+        "projects":[["id":pid,"name":"SelfTest Project","items":[],"pins":[eid],"favorites":[],"templates":[],"updated":1700000000000,"docs":[["id":did,"title":"Draft 1","question":"","ops":[["insert":"Hello\n"]],"refs":[:],"cursor":0,"versions":[],"updated":1700000000000]]]]
+    ]
+    let raw=String(decoding:try JSONSerialization.data(withJSONObject:initial),as:UTF8.self)
+    try store.save(raw)
+    try store.patchDraft(projectId:pid,draft:["id":did,"title":"Draft 1 Patched","question":"","ops":[["insert":"Patched\n"]],"refs":[:],"cursor":0,"versions":[],"updated":1700000001000],updated:1700000001000)
+    try store.upsertCompiledCard(["card_id":"CARD-SELF-1","domain":"research","card_type":"concept_card","title":"Test Concept","status":"verified","verification_tier":"T3","formal_state_boundary":"personal_working_note","body_md":"See [[CARD-MISSING]].","source_refs":[eid],"updated_at":1700000002000])
+    try store.upsertPageOffsetReceipt(["attachment_id":"att-1","entry_id":eid,"edition_label":"2026 Ed","printed_page_offset":12,"sample_pdf_page":15,"sample_printed_page":"3","verified_at":1700000003000])
+    // Modify entry to trigger drift detection
+    _ = try store.upsertEntries([["id":eid,"kind":"reference","title":"SelfTest Book Revised","tags":"v17","folder":"","body":"Changed","search":"SelfTest Book Revised","files":[],"updated":1700000004000,"csl":["id":eid,"type":"book","title":"SelfTest Book Revised"]]])
+    let drift=try store.checkCompiledCardDrift()
+    // Obsidian anti-collision guard test
+    let badRoot=try folder(tmp.appendingPathComponent("VaultRoot"))
+    _ = try folder(badRoot.appendingPathComponent(".obsidian"))
+    var blockedVaultRoot=false
+    do{try MarkdownInterop.validateSyncFolder(badRoot)}catch{blockedVaultRoot=true}
+    let badManaged=try folder(tmp.appendingPathComponent("10 工作"))
+    var blockedManaged=false
+    do{try MarkdownInterop.validateSyncFolder(badManaged)}catch{blockedManaged=true}
+    let syncDir=try folder(tmp.appendingPathComponent("ConField-Sync"))
+    let syncRes=try MarkdownInterop.syncDirectory(dir:syncDir,items:[["card_id":"CARD-SELF-1","domain":"research","card_type":"concept_card","title":"Test Concept","status":"verified","verification_tier":"T3","formal_state_boundary":"personal_working_note","body_md":"See [[CARD-MISSING]].","updated_at":1700000002000]],bindings:[],dryRun:false)
+    let broken=(syncRes["brokenLinks"] as? [[String:String]])?.count ?? 0
+    let loaded=try store.load()
+    return [
+        "ok":true,
+        "schemaVersion":LibraryStore.format,
+        "draftPatched":loaded.contains("Draft 1 Patched"),
+        "driftDetected":drift.count==1,
+        "blockedVaultRoot":blockedVaultRoot,
+        "blockedManagedFolder":blockedManaged,
+        "obsidianPushed":(syncRes["pushed"] as? Int) ?? 0,
+        "brokenLinksDetected":broken
+    ]
 }

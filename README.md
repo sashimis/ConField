@@ -1,10 +1,10 @@
-# ConField · 闻见 (1.6.4 Teacher Daily Candidate)
+# ConField · 闻见 (1.7.0 Data Interop Preview)
 
 [Public beta v1.5.4-beta.1](https://github.com/sashimis/ConField/releases/tag/v1.5.4-beta.1) · [English guide](docs/guide.md) · [简体中文手册](docs/guide.zh-Hans.md) · [Report a problem or suggest a feature](https://github.com/sashimis/ConField/issues/new/choose)
 
 ConField is a local-first desktop workspace for academic reading, fieldwork, cited writing and university teaching preparation. Start with a paper, a reading note, a blank draft or a course record—no online account, cloud database or external AI service is required.
 
-**1.6.4-preview.1 is a local daily-use candidate** (GitHub public release remains `v1.5.4-beta.1`). It unifies local storage under `~/Library/Application Support/ConField/Workspace-Safe/` (SQLite schema 5), backs up and upgrades older databases automatically, and supports non-destructive copy import from earlier local folders (`Workspace`, `Beta-15`, `Preview-15`, `Preview-16` and `Independent-14`).
+**1.7.0-preview.1 is a local data-interop preview** (GitHub public release remains `v1.5.4-beta.1`). It upgrades local storage under `~/Library/Application Support/ConField/Workspace-Safe/` to SQLite schema 6 (with automatic pre-migration backups), adds a strict read-only local Zotero bridge (`?mode=ro` + `PRAGMA query_only=ON`, on-demand PDF pinning, `Zotero-Outbox`), dedicated-subfolder Obsidian Markdown 3-way sync with controlled compiled cards, and the Stitch V7 Deep Cypress navigation rail.
 
 **Before testing:** Quit both versions and back up the entire workspace. Use Backup & recovery to migrate a copy of the earlier Workspace. Older versions must not be used to edit the new format. Review materials, notes and conflicts before merging older copies. Back up V1.6.3 first: this version upgrades that workspace automatically; reopening it in V1.6.3 is blocked. Database snapshots are not full backups.
 
@@ -37,7 +37,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-Build outputs are written to `build/v164/`. Run `npm test` (with `CHROME` and `FFMPEG` available) to execute synthetic fixture generation, native macOS QA (`first`, `reopen`, `resumeCourse` and red-team migration/delete/reuse checks), offline accessibility/layout sweeps and export checks. Opening the exports in desktop Word and Excel is a separate acceptance step.
+Build outputs are written to `build/v170/`. Run `npm test` (with `CHROME` and `FFMPEG` available) to execute synthetic fixture generation, native macOS QA (`first`, `reopen`, `resumeCourse` and red-team migration/delete/reuse/interop checks), offline accessibility/layout sweeps and export checks. Opening the exports in desktop Word and Excel is a separate acceptance step.
 
 ## License
 
