@@ -81,7 +81,7 @@ async function makeBody(ext){
  for(const r of refs){
   if(!r.entry||!r.ref.file||checked.has(r.ref.file))continue
   const file=r.entry.files.find(f=>f.id===r.ref.file)
-  if(!file||(await call('verify',{project:r.entry.id,files:[{id:file.id,digest:file.digest,code:'PDF'}]})).length)
+  if(!file||(await call('verify',{project:r.entry.id,files:[{id:file.id,digest:file.digest,code:'PDF',...(file.external_path?{externalPath:file.external_path}:{})}]} )).length)
    throw Error(bi('A cited PDF is missing or changed. Restore the original copy.','所引文献的 PDF 副本缺失或变动，请恢复原副本。'))
   checked.add(file.id)
  }

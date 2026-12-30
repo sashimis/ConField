@@ -22,3 +22,5 @@ Sources/
 # Older workspaces use the original storage directory name.
 材料/
 *.log
+src-tauri/target/
+*.tgz

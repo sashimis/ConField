@@ -1,0 +1,69 @@
+name: ConField Rust + Tauri v2 Cross-Platform CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'preview/rust-tauri*'
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact_name: ConField-Rust-macOS-arm64
+          - os: windows-latest
+            artifact_name: ConField-Rust-Windows-x64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install npm dependencies (for frontend bundler)
+        run: npm ci --ignore-scripts
+
+      - name: Build offline frontend dist (PDF.js + ConField UI)
+        run: node build-rust.cjs --dist-only
+
+      - name: Run Rust unit & cross-platform red-team tests
+        working-directory: src-tauri
+        run: cargo test -- --nocapture
+
+      - name: Build release binary (macOS & Windows)
+        working-directory: src-tauri
+        run: cargo build --release
+
+      - name: Verify compiled binary --self-test on target OS
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            ./src-tauri/target/release/confield-tauri.exe --self-test
+          else
+            ./src-tauri/target/release/confield-tauri --self-test
+          fi
+
+      - name: Package platform artifact
+        shell: bash
+        run: |
+          mkdir -p dist-artifact
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp src-tauri/target/release/confield-tauri.exe dist-artifact/ConField-V1.7.0-Windows-x64.exe
+            cp LICENSE NOTICE THIRD_PARTY.md dist-artifact/
+          else
+            node build-rust.cjs
+            ditto -c -k --sequesterRsrc --keepParent build/v170-rust/ConField-Rust.app dist-artifact/ConField-V1.7.0-Rust-macOS-arm64.zip
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist-artifact/

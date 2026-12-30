@@ -12,10 +12,17 @@ The build collects notices into `Contents/Resources/LICENSES.txt`.
 | JSZip | 3.10.1 | MIT option | https://github.com/Stuk/jszip |
 | Papa Parse | 5.5.3 | MIT | https://github.com/mholt/PapaParse |
 | SheetJS CE | 0.20.3 | Apache-2.0 | https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js |
+| PDF.js (`pdfjs-dist`) | 3.11.174 | Apache-2.0 | https://github.com/mozilla/pdf.js |
 
 The unmodified SheetJS CE file is included under `vendor/` with its
 [license](vendor/xlsx-LICENSE). SHA-256:
 `cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41`.
+
+The unmodified PDF.js 3.11.174 browser bundles (`pdf.min.js`, `pdf.worker.min.js`)
+and [license](vendor/pdfjs/LICENSE) are included under `vendor/pdfjs/` for the
+cross-platform Rust + Tauri v2 host (macOS & Windows). The Rust host uses
+Apache-2.0 / MIT crates (`tauri` 2, `rusqlite` bundled SQLite + FTS5, `sha2`,
+`base64`, `image`, `rfd`, `fs2`, `dirs`, `open`, `chrono`, `regex`, `serde`).
 
 npm dependencies are pinned in package-lock.json. Development tests use
 Playwright, axe-core and pdf-lib, and require separately installed Chrome

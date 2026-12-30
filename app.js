@@ -6,7 +6,7 @@ const icon=(a,i,label)=>'<button type="button" data-a="'+a+'" title="'+esc(label
 const btn=(a,l,i,c='')=>'<button type="button" class="'+c+'" data-a="'+a+'">'+(i?ico(i,17):'')+'<span>'+esc(l)+'</span></button>'
 const field=(id,label,value='',n=100)=>'<label>'+label+'<input id="'+id+'" maxlength="'+n+'" value="'+esc(value)+'"></label>'
 const uid=()=>crypto.randomUUID(),limit=150000,modal=$('#modal'),when=t=>new Date(t).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})
-const call=(op,data={})=>window.webkit.messageHandlers.desk.postMessage({op,...data})
+const call=(op,data={})=>window.confieldCall?window.confieldCall(op,data):window.webkit.messageHandlers.desk.postMessage({op,...data})
 let state,project,paper,timer,maxTimer,toastTimer,dirty=false,rev=0,saving,locked=false,closeHook,importing=false
 let actions={},sourceSession,saveFailed=false,draftOnlyDirty=false,structuralDirty=false
 function say(s){clearTimeout(toastTimer);$('#toast').textContent=s;toastTimer=setTimeout(()=>$('#toast').textContent='',3200)}

@@ -28,4 +28,8 @@
 .extPill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:4px;font-size:.76rem;background:var(--tint);color:var(--pine)}
 .dualBadge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:4px;font-size:.75rem;font-weight:540;background:var(--well);color:var(--muted);margin-inline-start:6px}
 .dualBadge.stalled{background:var(--warm);color:var(--warn)}
+.rustMediaPanel{position:fixed;right:20px;bottom:20px;z-index:20;width:min(480px,92vw);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.rustMediaPanel .rustMediaHead{padding:0 0 6px;border-bottom:1px solid var(--line);justify-content:flex-start}
+.rustMediaPanel video,.rustMediaPanel audio{width:100%;max-height:260px;border-radius:6px;background:#0f172a}
+.rustMediaPanel .row{justify-content:flex-end}
 @media(max-width:740px){.conflictCols{grid-template-columns:1fr}.interopBody{padding:12px}.interopTabs{padding:8px 12px 0}}
